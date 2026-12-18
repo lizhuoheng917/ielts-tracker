@@ -49,6 +49,11 @@ import {
   type TrackerPlanCloudTransferDirection,
 } from '@/sync/trackerPlanCloudTransfer'
 import {
+  canRotateTrackerSyncDevice,
+  createTrackerSyncFailureGateState,
+  TrackerSyncFailureGate,
+} from '@/sync/trackerSyncFailureGate'
+import {
   identitiesFromRemoteTrackerContent,
   localOnlyRemoteDeleteIntents,
   mergeTrackerContentCloudSnapshot,
@@ -135,6 +140,18 @@ export interface TrackerPhase4bSyncRuntimeOptions {
   createId?: () => string
   setTimer?: (task: () => void, delay: number) => ReturnType<typeof setTimeout>
   clearTimer?: (timer: ReturnType<typeof setTimeout>) => void
+  random?: () => number
+  isVisible?: () => boolean
+}
+
+type FlushOutcome = 'completed' | 'deferred' | 'skipped'
+
+function requiresSnapshotError(error: unknown): boolean {
+  return error instanceof TrackerShadowSyncRpcError
+    && (
+      error.rpcCode === '40001'
+      || error.serverMessage === 'TRACKER_SNAPSHOT_REQUIRED'
+    )
 }
 
 interface ReconciliationResult {
@@ -334,15 +351,23 @@ export class TrackerPhase4bSyncRuntime {
   private readonly options: TrackerPhase4bSyncRuntimeOptions
   private readonly persistence: TrackerPhase4bSyncPersistence
   private readonly rpc: TrackerPhase4bSyncRpc
+  private readonly gate: TrackerSyncFailureGate
   private activeFlush: Promise<void> | null = null
   private queued = false
   private coalesceTimer: ReturnType<typeof setTimeout> | null = null
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
 
   constructor(options: TrackerPhase4bSyncRuntimeOptions) {
     this.options = options
     this.persistence = options.persistence ?? new BrowserTrackerPhase4bSyncPersistence()
     this.rpc = options.rpc ?? browserTrackerShadowSyncRpc as unknown as TrackerPhase4bSyncRpc
+    this.gate = new TrackerSyncFailureGate({ random: options.random })
+  }
+
+  /** Read-only gate check used by browser triggers. */
+  canAttemptNow(): boolean {
+    return this.gate.check(this.nowMs()).allowed
   }
 
   scheduleFlush(): void {
@@ -358,6 +383,7 @@ export class TrackerPhase4bSyncRuntime {
   dispose(): void {
     this.disposed = true
     this.queued = false
+    this.clearRetryTimer()
     if (this.coalesceTimer) {
       ;(this.options.clearTimer ?? clearTimeout)(this.coalesceTimer)
       this.coalesceTimer = null
@@ -400,8 +426,15 @@ export class TrackerPhase4bSyncRuntime {
 
   flush(): Promise<void> {
     if (this.disposed) return Promise.resolve()
+    if (this.activeFlush) {
+      this.queued = true
+      return this.activeFlush
+    }
+    if (!this.gate.check(this.nowMs()).allowed) {
+      this.scheduleGateRetry()
+      return Promise.resolve()
+    }
     this.queued = true
-    if (this.activeFlush) return this.activeFlush
     this.report({ phase: 'checking', detail: '正在检查学习记录云同步' })
     this.activeFlush = this.drain().finally(() => { this.activeFlush = null })
     return this.activeFlush
@@ -410,7 +443,14 @@ export class TrackerPhase4bSyncRuntime {
   private async drain(): Promise<void> {
     while (this.queued && !this.disposed) {
       this.queued = false
-      await this.withLock(() => this.flushOnce())
+      try {
+        const outcome = await this.withLock(() => this.flushOnce())
+        if (outcome === 'completed') await this.clearFailureGate()
+        else if (outcome === 'skipped') this.gate.releaseProbe()
+      } catch (error) {
+        await this.recordFailureAndSchedule()
+        throw error
+      }
     }
   }
 
@@ -437,6 +477,98 @@ export class TrackerPhase4bSyncRuntime {
 
   private now(): string {
     return (this.options.now?.() ?? new Date()).toISOString()
+  }
+
+  private nowMs(): number {
+    return (this.options.now?.() ?? new Date()).getTime()
+  }
+
+  private isVisible(): boolean {
+    if (this.options.isVisible) return this.options.isVisible()
+    return typeof document === 'undefined' || document.visibilityState === 'visible'
+  }
+
+  private clearRetryTimer(): void {
+    if (!this.retryTimer) return
+    ;(this.options.clearTimer ?? clearTimeout)(this.retryTimer)
+    this.retryTimer = null
+  }
+
+  private async syncGateFromPersistence(): Promise<void> {
+    const existing = await this.persistence.load(this.options.accountUserId)
+    this.gate.setState(existing?.failureGate ?? createTrackerSyncFailureGateState())
+  }
+
+  private scheduleGateRetry(): void {
+    if (this.disposed) return
+    const decision = this.gate.check(this.nowMs())
+    if (decision.allowed) return
+    const delay = Math.max(0, decision.retryAfterMs)
+    const set = this.options.setTimer ?? setTimeout
+    this.clearRetryTimer()
+    const timer = set(() => {
+      this.retryTimer = null
+      if (this.disposed) return
+      // Do not burn one request per backoff tick in a hidden background tab.
+      if (!this.isVisible()) return
+      if (!this.gate.check(this.nowMs()).allowed) {
+        this.scheduleGateRetry()
+        return
+      }
+      void this.flush().catch(() => {})
+    }, delay)
+    if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+      (timer as { unref?: () => void }).unref?.()
+    }
+    this.retryTimer = timer
+  }
+
+  private async recordFailureAndSchedule(): Promise<void> {
+    if (this.disposed) return
+    const nowMs = this.nowMs()
+    try {
+      const existing = await this.persistence.load(this.options.accountUserId)
+      this.gate.recordFailure(nowMs)
+      if (existing) {
+        existing.failureGate = this.gate.getState()
+        existing.updatedAt = this.now()
+        await this.persistence.save(existing)
+      } else {
+        const created = await this.loadState()
+        created.failureGate = this.gate.getState()
+        created.updatedAt = this.now()
+        await this.persistence.save(created)
+      }
+    } catch {
+      this.gate.recordFailure(nowMs)
+    } finally {
+      this.scheduleGateRetry()
+    }
+  }
+
+  private async clearFailureGate(): Promise<void> {
+    const hadFailure = this.gate.hasPendingFailure()
+    this.gate.recordSuccess()
+    this.clearRetryTimer()
+    if (!hadFailure) return
+    try {
+      const existing = await this.persistence.load(this.options.accountUserId)
+      if (!existing) return
+      existing.failureGate = createTrackerSyncFailureGateState()
+      existing.updatedAt = this.now()
+      await this.persistence.save(existing)
+    } catch {
+      // The in-memory gate is already clear; persistence will catch up later.
+    }
+  }
+
+  private async deferRetryThroughGate(state: TrackerPhase4bSyncAccountState): Promise<void> {
+    this.queued = false
+    this.gate.recordFailure(this.nowMs())
+    state.failureGate = this.gate.getState()
+    state.updatedAt = this.now()
+    await this.persistence.save(state)
+    this.scheduleGateRetry()
   }
 
   private createId(): string {
@@ -710,17 +842,40 @@ export class TrackerPhase4bSyncRuntime {
     token: string,
     epoch: number,
   ) {
+    let pulled: Awaited<ReturnType<TrackerPhase4bSyncRuntime['pull']>>
     try {
-      return await this.pull(state, token, epoch)
+      pulled = await this.pull(state, token, epoch)
     } catch (error) {
-      const requiresSnapshot = error instanceof TrackerShadowSyncRpcError
-        && (
-          error.rpcCode === '40001'
-          || error.serverMessage === 'TRACKER_SNAPSHOT_REQUIRED'
-        )
-      if (!requiresSnapshot) throw error
+      if (!requiresSnapshotError(error)) throw error
       return this.snapshot(state, token, epoch)
     }
+    if (!pulled.snapshotRequired) return pulled.remote
+    // The server asked for a snapshot via the pull payload instead of an RPC
+    // error. Fall back exactly once; a snapshot failure flows through the
+    // failure gate rather than re-entering this pull loop.
+    return this.snapshot(state, token, epoch)
+  }
+
+  private async rotateRetiredDevice(state: TrackerPhase4bSyncAccountState): Promise<boolean> {
+    const nowMs = this.nowMs()
+    if (!canRotateTrackerSyncDevice(state.lastDeviceRotationAt ?? null, nowMs)) {
+      this.gate.tripCircuit(nowMs)
+      state.failureGate = this.gate.getState()
+      state.updatedAt = this.now()
+      await this.persistence.save(state)
+      this.scheduleGateRetry()
+      return false
+    }
+    state.deviceId = this.createId()
+    state.lastDeviceRotationAt = nowMs
+    state.baseline = []
+    state.baselineEstablished = false
+    state.cursor = 0
+    state.observedFingerprint = null
+    state.restoreRequired = []
+    state.updatedAt = this.now()
+    await this.persistence.save(state)
+    return true
   }
 
   private async snapshot(
@@ -728,9 +883,18 @@ export class TrackerPhase4bSyncRuntime {
     token: string,
     epoch: number,
   ) {
-    const result = parseTrackerSyncSnapshotResult(
-      await this.rpc.getSnapshot(token, { deviceId: state.deviceId }),
-    )
+    let result: ReturnType<typeof parseTrackerSyncSnapshotResult>
+    for (;;) {
+      try {
+        result = parseTrackerSyncSnapshotResult(
+          await this.rpc.getSnapshot(token, { deviceId: state.deviceId }),
+        )
+        break
+      } catch (error) {
+        if (!requiresSnapshotError(error)) throw error
+        if (!await this.rotateRetiredDevice(state)) throw error
+      }
+    }
     this.assertActive()
     if (!result.enabled || result.accountEpoch !== epoch) throw new Error('Phase 4B snapshot epoch mismatch.')
     const merged = mergeTrackerPhase4bRemoteEntityChanges({
@@ -761,6 +925,9 @@ export class TrackerPhase4bSyncRuntime {
       if (!result.enabled || result.accountEpoch !== epoch || result.nextCursor < cursor) {
         throw new Error('Phase 4B pull epoch or cursor mismatch.')
       }
+      if (result.snapshotRequired) {
+        return { snapshotRequired: true as const, remote: null }
+      }
       changes.push(...this.parseOwnRemote(result.changes))
       cursor = result.nextCursor
       if (!result.hasMore) {
@@ -771,7 +938,7 @@ export class TrackerPhase4bSyncRuntime {
         })
         assertRemoteParentIntegrity(merged.entities)
         state.cursor = cursor
-        return merged
+        return { snapshotRequired: false as const, remote: merged }
       }
     }
     throw new Error('Phase 4B pull exceeded its bounded page limit.')
@@ -986,12 +1153,17 @@ export class TrackerPhase4bSyncRuntime {
     state.observedFingerprint = null
   }
 
-  private async flushOnce(): Promise<void> {
+  private async flushOnce(): Promise<FlushOutcome> {
     this.assertActive()
+    await this.syncGateFromPersistence()
+    if (!this.gate.canAttempt(this.nowMs()).allowed) {
+      this.scheduleGateRetry()
+      return 'skipped'
+    }
     const token = await this.accessToken()
     if (!token) {
       this.report({ phase: 'paused', detail: '确认当前账号的数据归属后可同步学习记录' })
-      return
+      return 'skipped'
     }
     const capabilities = parseTrackerSyncCapabilities(await this.rpc.getCapabilities(token))
     this.assertActive()
@@ -1001,7 +1173,7 @@ export class TrackerPhase4bSyncRuntime {
     ))
     if (!capabilities.enabled || !allKindsAllowed || capabilities.maxBatchSize < 1) {
       this.report({ phase: 'paused', detail: '学习记录云同步暂未开放，本机数据不受影响' })
-      return
+      return 'completed'
     }
 
     const state = await this.loadState()
@@ -1029,6 +1201,7 @@ export class TrackerPhase4bSyncRuntime {
     } else if (!state.sealedBatch && capabilities.currentCursor > state.cursor) {
       const remote = await this.pullOrSnapshot(state, token, capabilities.accountEpoch)
       await this.reconcileAndInstall({ state, local, remote })
+      state.baselineEstablished = true
     } else if (!state.sealedBatch && state.observedFingerprint !== local.fingerprint) {
       const diff = diffTrackerPhase4bLocalEntities(state.baseline, local.entities, this.now())
       const restores = this.explicitContentRestores({
@@ -1069,7 +1242,7 @@ export class TrackerPhase4bSyncRuntime {
         quarantinedCount: local.quarantined.length,
         restoreRequired: state.restoreRequired,
       })
-      return
+      return 'completed'
     }
 
     const apply = parseTrackerSyncApplyResult(await this.rpc.applyBatch(token, {
@@ -1086,13 +1259,12 @@ export class TrackerPhase4bSyncRuntime {
     }
     if (apply.status === 'disabled') {
       this.report({ phase: 'paused', detail: '云同步已暂停，本机修改仍已保存' })
-      return
+      return 'completed'
     }
     if (apply.status === 'epoch_mismatch') {
       this.resetForEpoch(state, apply.accountEpoch)
-      await this.persistence.save(state)
-      this.queued = true
-      return
+      await this.deferRetryThroughGate(state)
+      return 'deferred'
     }
     if (apply.status === 'snapshot_required') {
       state.sealedBatch = null
@@ -1104,9 +1276,8 @@ export class TrackerPhase4bSyncRuntime {
         authoritative: true,
       })
       state.baselineEstablished = true
-      await this.persistence.save(state)
-      this.queued = true
-      return
+      await this.deferRetryThroughGate(state)
+      return 'deferred'
     }
 
     const byId = new Map(apply.results.map((result) => [result.operationId, result]))
@@ -1191,6 +1362,7 @@ export class TrackerPhase4bSyncRuntime {
       restoreRequired: state.restoreRequired,
     })
     if (state.pendingOperations.length > 0 && rejected.length === 0) this.queued = true
+    return 'completed'
   }
 }
 

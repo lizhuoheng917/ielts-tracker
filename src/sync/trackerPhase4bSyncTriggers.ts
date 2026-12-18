@@ -6,6 +6,7 @@ interface Phase4bSyncEventTarget {
 }
 export interface TrackerPhase4bSyncTriggerDependencies {
   flush: () => void
+  canAttempt: () => boolean
   subscribeChanges: (listener: () => void) => () => void
   windowTarget: Phase4bSyncEventTarget
   documentTarget: Phase4bSyncEventTarget
@@ -22,7 +23,10 @@ export function installTrackerPhase4bSyncTriggers(
   let active = true
 
   const flush = () => {
-    if (!active || !dependencies.isOnline()) return
+    if (!active) return
+    if (!dependencies.isOnline()) return
+    if (!dependencies.isVisible()) return
+    if (!dependencies.canAttempt()) return
     dependencies.flush()
   }
   const schedule = () => {

@@ -209,6 +209,117 @@ describe('Phase 4B runtime contract', () => {
     expect(persistence.state?.cursor).toBe(1)
   })
 
+  it('falls back to one full snapshot when pull reports snapshot_required=true', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.state = createTrackerPhase4bSyncAccountState({
+      accountUserId,
+      deviceId: '20000000-0000-4000-8000-000000000001',
+      localDataEpoch: 'initial',
+      now: t0,
+    })
+    persistence.state.accountEpoch = 1
+    persistence.state.cursor = 1
+    persistence.state.baselineEstablished = true
+
+    const pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    const getSnapshot = vi.fn(async () => ({
+      enabled: true,
+      accountEpoch: 1,
+      cursor: 2,
+      generatedAt: t1,
+      snapshotHash: 'snapshot-required-recovery',
+      entities: [],
+    }))
+    const rpc: TrackerPhase4bSyncRpc = {
+      getVerifiedIdentity: async () => ({ accountUserId, accessToken: 'token' }),
+      getCapabilities: async () => capabilities(2),
+      getSnapshot,
+      applyBatch: async () => { throw new Error('apply should not run') },
+      pull,
+    }
+    const runtime = new TrackerPhase4bSyncRuntime({
+      accountUserId,
+      persistence,
+      rpc,
+      inspectBinding: () => ({ status: 'bound' }),
+      readLocalDataEpoch: () => 'initial',
+      readLocalSnapshot: () => snapshot({ studyPlans: [] }),
+      installLocalSnapshot: async ({ snapshot: installed }) => ({ status: 'unchanged', snapshot: installed }),
+      now: () => new Date(t1),
+      createId: idFactory(),
+    })
+
+    await runtime.flush()
+
+    expect(pull).toHaveBeenCalledTimes(1)
+    expect(getSnapshot).toHaveBeenCalledTimes(1)
+    expect(persistence.state?.cursor).toBe(2)
+    expect(persistence.state?.baselineEstablished).toBe(true)
+  })
+
+  it('backs off through the failure gate when the snapshot_required fallback also fails', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.state = createTrackerPhase4bSyncAccountState({
+      accountUserId,
+      deviceId: '20000000-0000-4000-8000-000000000001',
+      localDataEpoch: 'initial',
+      now: t0,
+    })
+    persistence.state.accountEpoch = 1
+    persistence.state.cursor = 1
+    persistence.state.baselineEstablished = true
+
+    const snapshotError = new TypeError('snapshot fetch failed')
+    const pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    const getSnapshot = vi.fn(async () => { throw snapshotError })
+    const rpc: TrackerPhase4bSyncRpc = {
+      getVerifiedIdentity: async () => ({ accountUserId, accessToken: 'token' }),
+      getCapabilities: async () => capabilities(2),
+      getSnapshot,
+      applyBatch: async () => { throw new Error('apply should not run') },
+      pull,
+    }
+    const runtime = new TrackerPhase4bSyncRuntime({
+      accountUserId,
+      persistence,
+      rpc,
+      inspectBinding: () => ({ status: 'bound' }),
+      readLocalDataEpoch: () => 'initial',
+      readLocalSnapshot: () => snapshot({ studyPlans: [] }),
+      installLocalSnapshot: async ({ snapshot: installed }) => ({ status: 'unchanged', snapshot: installed }),
+      now: () => new Date(t1),
+      createId: idFactory(),
+      random: () => 0.5,
+    })
+
+    await expect(runtime.flush()).rejects.toBe(snapshotError)
+
+    expect(pull).toHaveBeenCalledTimes(1)
+    expect(getSnapshot).toHaveBeenCalledTimes(1)
+    expect(runtime.canAttemptNow()).toBe(false)
+    expect(persistence.state?.failureGate.failureCount).toBe(1)
+
+    await runtime.flush()
+    expect(pull).toHaveBeenCalledTimes(1)
+    expect(getSnapshot).toHaveBeenCalledTimes(1)
+  })
+
   it('sorts dependencies before assigning strictly increasing sequences and ignores preferences', async () => {
     const local = snapshot({
       planExecutions: [{
@@ -492,6 +603,7 @@ describe('Phase 4B runtime contract', () => {
   it('checkpoints an accepted batch before post-apply validation so later mutations are not starved', async () => {
     const local = snapshot()
     const persistence = new MemoryPersistence()
+    let nowMs = Date.parse(t1)
     let serverCursor = 0
     let applyCount = 0
     let failPostApplyPull = true
@@ -559,13 +671,14 @@ describe('Phase 4B runtime contract', () => {
       readLocalDataEpoch: () => 'initial',
       readLocalSnapshot: () => local,
       installLocalSnapshot: async ({ snapshot: installed }) => ({ status: 'unchanged', snapshot: installed }),
-      now: () => new Date(t1),
+      now: () => new Date(nowMs),
       createId: idFactory(),
     })
 
     await expect(runtime.flush()).rejects.toThrow('post-apply validation network failure')
     expect(persistence.state?.sealedBatch).toBeNull()
 
+    nowMs += 6_000
     await runtime.flush()
 
     expect(applyCount).toBe(1)

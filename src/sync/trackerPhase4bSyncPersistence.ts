@@ -9,6 +9,11 @@ import {
   type TrackerPhase4bRemoteEntity,
   type TrackerPhase4bRestoreRequired,
 } from '@/sync/trackerPhase4bRecordSync'
+import {
+  createTrackerSyncFailureGateState,
+  parseTrackerSyncFailureGateState,
+  type TrackerSyncFailureGateState,
+} from '@/sync/trackerSyncFailureGate'
 
 const PHASE4B_SYNC_DATABASE = 'ielts-tracker-sync'
 const PHASE4B_SYNC_OBJECT_STORE = 'phase4b-sync-v1'
@@ -74,6 +79,8 @@ export interface TrackerPhase4bSyncAccountState {
   sealedBatch: TrackerPhase4bSyncBatch | null
   lastSyncedAt?: string
   lastValidation?: TrackerPhase4bSyncValidation
+  failureGate: TrackerSyncFailureGateState
+  lastDeviceRotationAt: number | null
   updatedAt: string
 }
 
@@ -344,6 +351,8 @@ export function parseTrackerPhase4bSyncAccountState(
     'sealedBatch',
     'lastSyncedAt',
     'lastValidation',
+    'failureGate',
+    'lastDeviceRotationAt',
     'updatedAt',
   ], 'Phase 4B sync state')
   if (state.schemaVersion !== 1 || state.accountUserId !== accountUserId) {
@@ -385,6 +394,11 @@ export function parseTrackerPhase4bSyncAccountState(
   const lastValidation = state.lastValidation === undefined
     ? undefined
     : parseValidation(state.lastValidation)
+  const failureGate = parseTrackerSyncFailureGateState(state.failureGate)
+  const lastDeviceRotationAt = state.lastDeviceRotationAt === undefined
+    || state.lastDeviceRotationAt === null
+    ? null
+    : safeInteger(state.lastDeviceRotationAt, 'Phase 4B sync state.lastDeviceRotationAt')
   return clone({
     schemaVersion: 1,
     accountUserId,
@@ -411,6 +425,8 @@ export function parseTrackerPhase4bSyncAccountState(
     sealedBatch: state.sealedBatch === null ? null : parseBatch(state.sealedBatch),
     ...(lastSyncedAt ? { lastSyncedAt } : {}),
     ...(lastValidation ? { lastValidation } : {}),
+    failureGate,
+    lastDeviceRotationAt,
     updatedAt: timestamp(state.updatedAt, 'Phase 4B sync state.updatedAt'),
   })
 }
@@ -544,6 +560,8 @@ export function createTrackerPhase4bSyncAccountState(input: {
     nextLocalSequence: 1,
     pendingOperations: [],
     sealedBatch: null,
+    failureGate: createTrackerSyncFailureGateState(),
+    lastDeviceRotationAt: null,
     updatedAt: input.now,
   }, input.accountUserId)
 }

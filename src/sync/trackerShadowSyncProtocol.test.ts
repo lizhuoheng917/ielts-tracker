@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assertShadowRemoteEntity,
   parseTrackerSyncCapabilities,
+  parseTrackerSyncPullResult,
   parseTrackerShadowSyncOperation,
   stableTrackerSyncJson,
   trackerSyncSha256,
@@ -64,6 +65,25 @@ describe('Tracker shadow sync wire protocol', () => {
       occurredAt: '2026-08-03T00:00:00.000Z',
       payload: { examDate: '2026-12-01', apiKey: 'must-not-upload' },
     })).toThrow('unsupported fields')
+  })
+
+  it('parses snapshot_required on pull results with a false default and strict boolean type', () => {
+    const base = {
+      enabled: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }
+
+    expect(parseTrackerSyncPullResult(base).snapshotRequired).toBe(false)
+    expect(parseTrackerSyncPullResult({ ...base, snapshot_required: true }).snapshotRequired).toBe(true)
+    expect(parseTrackerSyncPullResult({ ...base, snapshot_required: false }).snapshotRequired).toBe(false)
+    expect(() => parseTrackerSyncPullResult({ ...base, snapshot_required: 'true' }))
+      .toThrow('pull result.snapshot_required must be a boolean.')
+    expect(() => parseTrackerSyncPullResult({ ...base, snapshot_required: 1 }))
+      .toThrow('pull result.snapshot_required must be a boolean.')
   })
 
   it('keeps optional selective-content availability closed until the server explicitly opens it', () => {

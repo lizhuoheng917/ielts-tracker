@@ -220,6 +220,7 @@ export function TrackerShadowSyncBridge() {
           updateFailureStatus('exam', error)
         })
       },
+      canAttempt: () => examDateRuntime.canAttemptNow(),
       // Read the persisted source so a stale background tab cannot upload an
       // older in-memory date after another tab has installed a cloud update.
       getExamDate: readPersistedExamDate,
@@ -240,6 +241,7 @@ export function TrackerShadowSyncBridge() {
           updateFailureStatus('learning', error)
         })
       },
+      canAttempt: () => learningRuntime.canAttemptNow(),
       subscribeChanges: (listener) => {
         const unsubscribePlan = usePlanStore.subscribe((state, previous) => {
           if (state.mutationRevision !== previous.mutationRevision) listener()

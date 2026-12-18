@@ -7,6 +7,7 @@ interface ShadowSyncEventTarget {
 
 export interface TrackerShadowSyncTriggerDependencies {
   flush: (examDate: string | undefined) => void
+  canAttempt: () => boolean
   getExamDate: () => string | undefined
   subscribeExamDate: (listener: () => void) => () => void
   windowTarget: ShadowSyncEventTarget
@@ -24,7 +25,10 @@ export function installTrackerShadowSyncTriggers(
   let active = true
 
   const flush = () => {
-    if (!active || !dependencies.isOnline()) return
+    if (!active) return
+    if (!dependencies.isOnline()) return
+    if (!dependencies.isVisible()) return
+    if (!dependencies.canAttempt()) return
     dependencies.flush(dependencies.getExamDate())
   }
   const schedule = () => {

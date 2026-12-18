@@ -29,6 +29,11 @@ import {
   TrackerShadowSyncRpcError,
   type TrackerShadowSyncRpc,
 } from '@/sync/trackerShadowSyncRpc'
+import {
+  canRotateTrackerSyncDevice,
+  createTrackerSyncFailureGateState,
+  TrackerSyncFailureGate,
+} from '@/sync/trackerSyncFailureGate'
 
 const PULL_LIMIT = 100
 const MAX_PULL_PAGES = 10
@@ -52,7 +57,13 @@ interface TrackerShadowSyncRuntimeOptions {
   onStatusChange?: (status: TrackerShadowSyncStatusEvent) => void
   now?: () => Date
   createId?: () => string
+  setTimer?: (task: () => void, delay: number) => ReturnType<typeof setTimeout>
+  clearTimer?: (timer: ReturnType<typeof setTimeout>) => void
+  random?: () => number
+  isVisible?: () => boolean
 }
+
+type ShadowFlushOutcome = 'completed' | 'deferred' | 'skipped'
 
 interface ShadowLockManager {
   request<T>(
@@ -154,8 +165,13 @@ export class TrackerShadowSyncRuntime {
   private readonly onStatusChange?: TrackerShadowSyncRuntimeOptions['onStatusChange']
   private readonly now: () => Date
   private readonly createId: () => string
+  private readonly gate: TrackerSyncFailureGate
+  private readonly isVisibleOption?: () => boolean
+  private readonly setTimerOption?: (task: () => void, delay: number) => ReturnType<typeof setTimeout>
+  private readonly clearTimerOption?: (timer: ReturnType<typeof setTimeout>) => void
   private activeFlush: Promise<void> | null = null
   private queuedFlush: { examDate: string | undefined } | null = null
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
 
   constructor(options: TrackerShadowSyncRuntimeOptions) {
@@ -172,12 +188,37 @@ export class TrackerShadowSyncRuntime {
     this.onStatusChange = options.onStatusChange
     this.now = options.now ?? (() => new Date())
     this.createId = options.createId ?? createRuntimeId
+    this.isVisibleOption = options.isVisible
+    this.setTimerOption = options.setTimer
+    this.clearTimerOption = options.clearTimer
+    this.gate = new TrackerSyncFailureGate({ random: options.random })
+  }
+
+  /** Read-only gate check used by browser triggers. */
+  canAttemptNow(): boolean {
+    return this.gate.check(this.nowMs()).allowed
+  }
+
+  private nowMs(): number {
+    return this.now().getTime()
+  }
+
+  private isVisible(): boolean {
+    if (this.isVisibleOption) return this.isVisibleOption()
+    return typeof document === 'undefined' || document.visibilityState === 'visible'
   }
 
   flush(localExamDate: string | undefined): Promise<void> {
     if (this.disposed) return Promise.resolve()
+    if (this.activeFlush) {
+      this.queuedFlush = { examDate: localExamDate }
+      return this.activeFlush
+    }
+    if (!this.gate.check(this.nowMs()).allowed) {
+      this.scheduleGateRetry()
+      return Promise.resolve()
+    }
     this.queuedFlush = { examDate: localExamDate }
-    if (this.activeFlush) return this.activeFlush
     this.reportStatus({ phase: 'checking', detail: '正在检查考试日期云同步' })
     this.activeFlush = this.drainQueuedFlushes()
       .catch((error) => {
@@ -197,6 +238,83 @@ export class TrackerShadowSyncRuntime {
   dispose(): void {
     this.disposed = true
     this.queuedFlush = null
+    this.clearRetryTimer()
+  }
+
+  private clearRetryTimer(): void {
+    if (!this.retryTimer) return
+    ;(this.clearTimerOption ?? clearTimeout)(this.retryTimer)
+    this.retryTimer = null
+  }
+
+  private async syncGateFromPersistence(): Promise<void> {
+    const existing = await this.persistence.load(this.accountUserId)
+    this.gate.setState(existing?.failureGate ?? createTrackerSyncFailureGateState())
+  }
+
+  private scheduleGateRetry(): void {
+    if (this.disposed) return
+    const decision = this.gate.check(this.nowMs())
+    if (decision.allowed) return
+    const delay = Math.max(0, decision.retryAfterMs)
+    const set = this.setTimerOption ?? setTimeout
+    this.clearRetryTimer()
+    const timer = set(() => {
+      this.retryTimer = null
+      if (this.disposed) return
+      if (!this.isVisible()) return
+      if (!this.gate.check(this.nowMs()).allowed) {
+        this.scheduleGateRetry()
+        return
+      }
+      void this.flush(undefined).catch(() => {})
+    }, delay)
+    if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+      (timer as { unref?: () => void }).unref?.()
+    }
+    this.retryTimer = timer
+  }
+
+  private async recordFailureAndSchedule(): Promise<void> {
+    if (this.disposed) return
+    const nowMs = this.nowMs()
+    try {
+      const existing = await this.persistence.load(this.accountUserId)
+      this.gate.recordFailure(nowMs)
+      const target = existing ?? await this.loadState()
+      target.failureGate = this.gate.getState()
+      target.updatedAt = this.now().toISOString()
+      await this.persistence.save(target)
+    } catch {
+      this.gate.recordFailure(nowMs)
+    } finally {
+      this.scheduleGateRetry()
+    }
+  }
+
+  private async clearFailureGate(): Promise<void> {
+    const hadFailure = this.gate.hasPendingFailure()
+    this.gate.recordSuccess()
+    this.clearRetryTimer()
+    if (!hadFailure) return
+    try {
+      const existing = await this.persistence.load(this.accountUserId)
+      if (!existing) return
+      existing.failureGate = createTrackerSyncFailureGateState()
+      existing.updatedAt = this.now().toISOString()
+      await this.persistence.save(existing)
+    } catch {
+      // The in-memory gate is already clear; persistence will catch up later.
+    }
+  }
+
+  private async deferRetryThroughGate(state: TrackerShadowSyncAccountState): Promise<void> {
+    this.queuedFlush = null
+    this.gate.recordFailure(this.nowMs())
+    state.failureGate = this.gate.getState()
+    state.updatedAt = this.now().toISOString()
+    await this.persistence.save(state)
+    this.scheduleGateRetry()
   }
 
   async resolveBaselineConflict(choice: 'local' | 'remote'): Promise<void> {
@@ -244,7 +362,14 @@ export class TrackerShadowSyncRuntime {
     while (this.queuedFlush) {
       const request = this.queuedFlush
       this.queuedFlush = null
-      await this.flushOnce(request.examDate)
+      try {
+        const outcome = await this.flushOnce(request.examDate)
+        if (outcome === 'completed') await this.clearFailureGate()
+        else if (outcome === 'skipped') this.gate.releaseProbe()
+      } catch (error) {
+        await this.recordFailureAndSchedule()
+        throw error
+      }
     }
   }
 
@@ -454,7 +579,10 @@ export class TrackerShadowSyncRuntime {
     state: TrackerShadowSyncAccountState,
     accessToken: string,
     accountEpoch: number,
-  ): Promise<{ changed: boolean; examDate: string | null }> {
+  ): Promise<
+    | { snapshotRequired: true; changed: false; examDate: null }
+    | { snapshotRequired: false; changed: boolean; examDate: string | null }
+  > {
     let cursor = state.cursor
     let latestPreference: TrackerSyncPullResult['changes'][number] | null = null
     for (let page = 0; page < MAX_PULL_PAGES; page += 1) {
@@ -465,6 +593,9 @@ export class TrackerShadowSyncRuntime {
       }))
       if (!pull.enabled || pull.accountEpoch !== accountEpoch || pull.nextCursor < cursor) {
         throw new Error('Tracker shadow pull did not match the sealed account epoch.')
+      }
+      if (pull.snapshotRequired) {
+        return { snapshotRequired: true, changed: false, examDate: null }
       }
       pull.changes.forEach((change) => {
         // The backend cursor is shared by every Tracker entity kind. This
@@ -488,9 +619,11 @@ export class TrackerShadowSyncRuntime {
       cursor = pull.nextCursor
       if (!pull.hasMore) {
         state.cursor = Math.max(state.cursor, cursor)
-        return latestPreference
-          ? { changed: true, examDate: remoteEntityExamDate(latestPreference) }
-          : { changed: false, examDate: null }
+        return {
+          snapshotRequired: false,
+          changed: Boolean(latestPreference),
+          examDate: latestPreference ? remoteEntityExamDate(latestPreference) : null,
+        }
       }
     }
     throw new Error('Tracker shadow pull exceeded its bounded page limit.')
@@ -502,12 +635,44 @@ export class TrackerShadowSyncRuntime {
     accountEpoch: number,
   ): Promise<{ changed: boolean; examDate: string | null }> {
     try {
-      return await this.validatePull(state, accessToken, accountEpoch)
+      const pulled = await this.validatePull(state, accessToken, accountEpoch)
+      if (!pulled.snapshotRequired) {
+        return { changed: pulled.changed, examDate: pulled.examDate }
+      }
     } catch (error) {
       if (!requiresFullSnapshot(error)) throw error
-      const snapshot = await this.validateSnapshot(state, accessToken, accountEpoch)
-      return { changed: true, examDate: snapshotExamDate(snapshot).examDate }
     }
+    // Fall back exactly once. If the snapshot fails, the failure gate records
+    // backoff instead of re-entering this pull path in a tight loop.
+    const snapshot = await this.validateSnapshot(state, accessToken, accountEpoch)
+    return { changed: true, examDate: snapshotExamDate(snapshot).examDate }
+  }
+
+  private async rotateRetiredDevice(state: TrackerShadowSyncAccountState): Promise<boolean> {
+    const nowMs = this.nowMs()
+    if (!canRotateTrackerSyncDevice(state.lastDeviceRotationAt ?? null, nowMs)) {
+      this.gate.tripCircuit(nowMs)
+      state.failureGate = this.gate.getState()
+      state.updatedAt = this.now().toISOString()
+      await this.persistence.save(state)
+      this.scheduleGateRetry()
+      return false
+    }
+    state.deviceId = this.createId()
+    state.lastDeviceRotationAt = nowMs
+    state.pendingOperations = []
+    state.sealedBatch = null
+    state.cursor = 0
+    state.remoteVersion = 0
+    state.baselineEstablished = false
+    state.baselineConflict = undefined
+    state.lastSyncedExamDate = null
+    state.lastSyncedAt = undefined
+    state.hasObservedExamDate = false
+    state.observedExamDate = null
+    state.updatedAt = this.now().toISOString()
+    await this.persistence.save(state)
+    return true
   }
 
   private async validateSnapshot(
@@ -515,9 +680,18 @@ export class TrackerShadowSyncRuntime {
     accessToken: string,
     accountEpoch: number,
   ) {
-    const snapshot = parseTrackerSyncSnapshotResult(
-      await this.rpc.getSnapshot(accessToken, { deviceId: state.deviceId }),
-    )
+    let snapshot: TrackerSyncSnapshotResult
+    for (;;) {
+      try {
+        snapshot = parseTrackerSyncSnapshotResult(
+          await this.rpc.getSnapshot(accessToken, { deviceId: state.deviceId }),
+        )
+        break
+      } catch (error) {
+        if (!requiresFullSnapshot(error)) throw error
+        if (!await this.rotateRetiredDevice(state)) throw error
+      }
+    }
     if (!snapshot.enabled || snapshot.accountEpoch !== accountEpoch) {
       throw new Error('Tracker shadow snapshot did not match the sealed account epoch.')
     }
@@ -533,23 +707,28 @@ export class TrackerShadowSyncRuntime {
     return snapshot
   }
 
-  private async flushOnce(localExamDate: string | undefined): Promise<void> {
-    if (this.disposed) return
+  private async flushOnce(localExamDate: string | undefined): Promise<ShadowFlushOutcome> {
+    if (this.disposed) return 'skipped'
+    await this.syncGateFromPersistence()
+    if (!this.gate.canAttempt(this.nowMs()).allowed) {
+      this.scheduleGateRetry()
+      return 'skipped'
+    }
     const accessToken = await this.verifiedAccessToken()
     if (!accessToken) {
       this.reportStatus({ phase: 'paused', detail: '确认当前账号的数据归属后可同步' })
-      return
+      return 'skipped'
     }
     const capabilities = parseTrackerSyncCapabilities(
       await this.rpc.getCapabilities(accessToken),
     )
-    if (this.disposed) return
+    if (this.disposed) return 'skipped'
     if (!this.validateCapabilities(capabilities)) {
       this.reportStatus({ phase: 'paused', detail: '云同步暂未开放，本机数据不受影响' })
-      return
+      return 'completed'
     }
 
-    await this.withMutationLock(async () => {
+    return this.withMutationLock(async (): Promise<ShadowFlushOutcome> => {
       const state = await this.loadState()
       if (state.accountEpoch !== null && state.accountEpoch !== capabilities.accountEpoch) {
         state.pendingOperations = []
@@ -577,7 +756,7 @@ export class TrackerShadowSyncRuntime {
           detail: '本机与云端的考试日期不同，请选择保留哪一个',
           conflict: state.baselineConflict,
         })
-        return
+        return 'completed'
       }
 
       if (!state.baselineEstablished) {
@@ -621,7 +800,7 @@ export class TrackerShadowSyncRuntime {
           detail: '本机与云端的考试日期不同，请选择保留哪一个',
           conflict: state.baselineConflict,
         })
-        return
+        return 'completed'
       }
 
       const batch = await this.sealBatch(state, capabilities)
@@ -642,10 +821,10 @@ export class TrackerShadowSyncRuntime {
           } else {
             await this.persistence.save(state)
           }
-          if (state.baselineConflict) return
+          if (state.baselineConflict) return 'completed'
           if (state.pendingOperations.length > 0) {
             this.reportStatus({ phase: 'syncing', detail: '本机有更新，等待下一次同步' })
-            return
+            return 'completed'
           }
         }
         this.reportStatus({
@@ -653,7 +832,7 @@ export class TrackerShadowSyncRuntime {
           lastSyncedAt: state.lastSyncedAt ?? this.now().toISOString(),
           detail: '考试日期已与云端保持一致',
         })
-        return
+        return 'completed'
       }
       this.reportStatus({ phase: 'syncing', detail: '正在保存考试日期' })
       const apply = parseTrackerSyncApplyResult(await this.rpc.applyBatch(accessToken, {
@@ -668,7 +847,7 @@ export class TrackerShadowSyncRuntime {
       }
       if (apply.status === 'disabled') {
         this.reportStatus({ phase: 'paused', detail: '云同步已暂停，本机修改仍已保存' })
-        return
+        return 'completed'
       }
       if (apply.status === 'epoch_mismatch') {
         // The visible local setting remains canonical. Drop transport objects
@@ -685,9 +864,9 @@ export class TrackerShadowSyncRuntime {
         state.hasObservedExamDate = false
         state.observedExamDate = null
         state.updatedAt = this.now().toISOString()
-        await this.persistence.save(state)
         this.reportStatus({ phase: 'syncing', detail: '云端版本已变化，等待重新同步' })
-        return
+        await this.deferRetryThroughGate(state)
+        return 'deferred'
       }
       if (apply.status === 'snapshot_required') {
         const snapshot = await this.validateSnapshot(state, accessToken, apply.accountEpoch)
@@ -701,10 +880,10 @@ export class TrackerShadowSyncRuntime {
           latest?.payload.examDate ?? normalizedExamDate(localExamDate),
           remote.examDate,
         )
-        if (merge !== 'conflict') {
-          this.reportStatus({ phase: 'syncing', detail: '已恢复云端基线，等待重试本机修改' })
-        }
-        return
+        if (merge === 'conflict') return 'completed'
+        this.reportStatus({ phase: 'syncing', detail: '已恢复云端基线，等待重试本机修改' })
+        await this.deferRetryThroughGate(state)
+        return 'deferred'
       }
       const matchingResults = new Map(apply.results.map((result) => [result.operationId, result]))
       const rejected = batch.operations.some((operation) => {
@@ -729,7 +908,7 @@ export class TrackerShadowSyncRuntime {
         if (merge !== 'conflict') {
           this.reportStatus({ phase: 'syncing', detail: '已合并另一台设备的更新' })
         }
-        return
+        return 'completed'
       }
       apply.results.forEach((result) => {
         state.remoteVersion = Math.max(state.remoteVersion, result.version)
@@ -757,13 +936,14 @@ export class TrackerShadowSyncRuntime {
       )
       if (!installed && state.pendingOperations.length > 0) {
         this.reportStatus({ phase: 'syncing', detail: '本机有更新，等待下一次同步' })
-        return
+        return 'completed'
       }
       this.reportStatus({
         phase: 'synced',
         lastSyncedAt: state.lastSyncedAt ?? this.now().toISOString(),
         detail: '考试日期已同步',
       })
+      return 'completed'
     })
   }
 }

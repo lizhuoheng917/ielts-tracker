@@ -21,17 +21,19 @@ class FakeEventTarget {
 }
 
 describe('Tracker Phase 4B browser triggers', () => {
-  it('coalesces record changes while keeping focus and online retries immediate', () => {
+  it('coalesces record changes while gating focus, visibility and online retries', () => {
     const windowTarget = new FakeEventTarget()
     const documentTarget = new FakeEventTarget()
     const flush = vi.fn()
     let online = true
     let visible = true
+    let allowed = true
     let subscribed: (() => void) | null = null
     let nextTimer = 0
     const timers = new Map<number, { callback: () => void; delay: number }>()
     const cleanup = installTrackerPhase4bSyncTriggers({
       flush,
+      canAttempt: () => allowed,
       subscribeChanges: (listener) => {
         subscribed = listener
         return () => { subscribed = null }
@@ -62,6 +64,12 @@ describe('Tracker Phase 4B browser triggers', () => {
     windowTarget.emit('focus')
     expect(flush).toHaveBeenCalledTimes(2)
     online = true
+    allowed = false
+    windowTarget.emit('focus')
+    windowTarget.emit('online')
+    documentTarget.emit('visibilitychange')
+    expect(flush).toHaveBeenCalledTimes(2)
+    allowed = true
     windowTarget.emit('online')
     expect(flush).toHaveBeenCalledTimes(3)
     visible = false
@@ -71,5 +79,37 @@ describe('Tracker Phase 4B browser triggers', () => {
     cleanup()
     windowTarget.emit('focus')
     expect(flush).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not flush a hidden page when the coalesce/backoff timer expires', () => {
+    const windowTarget = new FakeEventTarget()
+    const documentTarget = new FakeEventTarget()
+    const flush = vi.fn()
+    let visible = false
+    let nextTimer = 0
+    const timers = new Map<number, { callback: () => void; delay: number }>()
+    const cleanup = installTrackerPhase4bSyncTriggers({
+      flush,
+      canAttempt: () => true,
+      subscribeChanges: () => () => {},
+      windowTarget,
+      documentTarget,
+      isOnline: () => true,
+      isVisible: () => visible,
+      setTimer: (callback, delay) => {
+        nextTimer += 1
+        timers.set(nextTimer, { callback, delay })
+        return nextTimer
+      },
+      clearTimer: (timerId) => { timers.delete(timerId) },
+    })
+
+    ;[...timers.values()][0].callback()
+    expect(flush).not.toHaveBeenCalled()
+
+    visible = true
+    documentTarget.emit('visibilitychange')
+    expect(flush).toHaveBeenCalledTimes(1)
+    cleanup()
   })
 })

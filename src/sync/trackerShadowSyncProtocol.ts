@@ -66,6 +66,7 @@ export interface TrackerSyncApplyResult {
 
 export interface TrackerSyncPullResult {
   enabled: boolean
+  snapshotRequired?: boolean
   accountEpoch: number
   cursor: number
   nextCursor: number
@@ -288,6 +289,9 @@ export function parseTrackerSyncPullResult(value: unknown): TrackerSyncPullResul
   if (!Array.isArray(result.changes)) throw new Error('pull result.changes must be an array.')
   return {
     enabled: booleanValue(result.enabled, 'pull result.enabled'),
+    snapshotRequired: result.snapshot_required === undefined
+      ? false
+      : booleanValue(result.snapshot_required, 'pull result.snapshot_required'),
     accountEpoch: integer(result.accountEpoch, 'pull result.accountEpoch'),
     cursor: integer(result.cursor, 'pull result.cursor'),
     nextCursor: integer(result.nextCursor, 'pull result.nextCursor'),

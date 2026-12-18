@@ -137,6 +137,7 @@ function runtime(input: {
   installRemoteExamDate?: (remoteExamDate: string | null, expectedLocalExamDate: string | null) => string | null
   readLocalExamDate?: () => string | null
   onStatusChange?: ConstructorParameters<typeof TrackerShadowSyncRuntime>[0]['onStatusChange']
+  clock?: { now: string }
 }) {
   const ids = input.ids ?? ['device-1', 'operation-1', 'request-1']
   return new TrackerShadowSyncRuntime({
@@ -149,7 +150,7 @@ function runtime(input: {
     installRemoteExamDate: input.installRemoteExamDate,
     readLocalExamDate: input.readLocalExamDate,
     onStatusChange: input.onStatusChange,
-    now: () => new Date(now),
+    now: () => new Date(input.clock?.now ?? now),
     createId: () => ids.shift() ?? 'extra-id',
   })
 }
@@ -493,6 +494,115 @@ describe('Tracker examDate shadow sync runtime', () => {
     expect(persistence.states.get(accountA)?.cursor).toBe(1)
   })
 
+  it('falls back to one full snapshot when pull reports snapshot_required=true', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.states.set(accountA, {
+      ...createTrackerShadowSyncAccountState({
+        accountUserId: accountA,
+        deviceId: 'device-1',
+        localDataEpoch: 'local-epoch-1',
+        now,
+      }),
+      accountEpoch: 1,
+      cursor: 1,
+      remoteVersion: 1,
+      baselineEstablished: true,
+      lastSyncedExamDate: '2026-12-01',
+      hasObservedExamDate: true,
+      observedExamDate: '2026-12-01',
+    })
+    const rpc = successfulRpc({ remoteExamDate: '2026-12-01' })
+    rpc.getCapabilities = vi.fn(async () => ({ ...capabilities(), currentCursor: 2 }))
+    rpc.pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    rpc.getSnapshot = vi.fn(async () => ({
+      enabled: true,
+      accountEpoch: 1,
+      cursor: 2,
+      generatedAt: now,
+      snapshotHash: 'recovery-snapshot',
+      entities: [{
+        cursor: 2,
+        entityKind: 'tracker_preferences',
+        entityId: 'preferences',
+        version: 2,
+        payload: { examDate: '2027-01-15' },
+        deletedAt: null,
+        updatedAt: now,
+      }],
+    }))
+    let localExamDate: string | undefined = '2026-12-01'
+
+    await runtime({
+      persistence,
+      rpc,
+      installRemoteExamDate: (remoteExamDate) => {
+        localExamDate = remoteExamDate ?? undefined
+        return remoteExamDate
+      },
+    }).flush(localExamDate)
+
+    expect(rpc.pull).toHaveBeenCalledTimes(1)
+    expect(rpc.getSnapshot).toHaveBeenCalledTimes(1)
+    expect(localExamDate).toBe('2027-01-15')
+    expect(persistence.states.get(accountA)).toMatchObject({
+      cursor: 2,
+      remoteVersion: 2,
+      lastSyncedExamDate: '2027-01-15',
+    })
+  })
+
+  it('backs off through the failure gate when the snapshot_required fallback also fails', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.states.set(accountA, {
+      ...createTrackerShadowSyncAccountState({
+        accountUserId: accountA,
+        deviceId: 'device-1',
+        localDataEpoch: 'local-epoch-1',
+        now,
+      }),
+      accountEpoch: 1,
+      cursor: 1,
+      remoteVersion: 1,
+      baselineEstablished: true,
+      lastSyncedExamDate: '2026-12-01',
+      hasObservedExamDate: true,
+      observedExamDate: '2026-12-01',
+    })
+    const snapshotError = new TypeError('snapshot fetch failed')
+    const rpc = successfulRpc({ remoteExamDate: '2026-12-01' })
+    rpc.getCapabilities = vi.fn(async () => ({ ...capabilities(), currentCursor: 2 }))
+    rpc.pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    rpc.getSnapshot = vi.fn(async () => { throw snapshotError })
+    const sync = runtime({ persistence, rpc })
+
+    await expect(sync.flush('2026-12-01')).rejects.toBe(snapshotError)
+
+    expect(rpc.pull).toHaveBeenCalledTimes(1)
+    expect(rpc.getSnapshot).toHaveBeenCalledTimes(1)
+    expect(sync.canAttemptNow()).toBe(false)
+    expect(persistence.states.get(accountA)?.failureGate.failureCount).toBe(1)
+
+    await sync.flush('2026-12-01')
+    expect(rpc.pull).toHaveBeenCalledTimes(1)
+    expect(rpc.getSnapshot).toHaveBeenCalledTimes(1)
+  })
+
   it('uploads an explicit local clear after a baseline exists', async () => {
     const persistence = new MemoryPersistence()
     persistence.states.set(accountA, {
@@ -586,10 +696,12 @@ describe('Tracker examDate shadow sync runtime', () => {
         })),
       }
     })
-    const sync = runtime({ persistence, rpc: successfulRpc({ apply, remoteExists: false }) })
+    const clock = { now }
+    const sync = runtime({ persistence, rpc: successfulRpc({ apply, remoteExists: false }), clock })
 
     await expect(sync.flush('2026-12-01')).rejects.toThrow('response lost')
     expect(persistence.states.get(accountA)?.sealedBatch).not.toBeNull()
+    clock.now = new Date(Date.parse(now) + 6_000).toISOString()
     await sync.flush('2026-12-01')
 
     expect(requests).toHaveLength(2)
@@ -716,9 +828,11 @@ describe('Tracker examDate shadow sync runtime', () => {
       }
     })
     const rpc = successfulRpc({ apply, remoteExists: false })
+    const clock = { now }
     const sync = runtime({
       persistence,
       rpc,
+      clock,
       ids: ['device-1', 'operation-1', 'request-1', 'operation-2', 'request-2'],
     })
 
@@ -727,6 +841,8 @@ describe('Tracker examDate shadow sync runtime', () => {
     expect(persistence.states.get(accountA)?.pendingOperations[0]).toMatchObject({
       operationId: 'operation-2', baseVersion: 0, localSequence: 2,
     })
+    expect(sync.canAttemptNow()).toBe(false)
+    clock.now = new Date(Date.parse(now) + 6_000).toISOString()
     await sync.flush('2026-12-01')
     expect(apply).toHaveBeenCalledTimes(2)
     expect(persistence.states.get(accountA)?.sealedBatch).toBeNull()

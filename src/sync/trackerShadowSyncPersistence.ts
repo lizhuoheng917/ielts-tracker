@@ -5,6 +5,11 @@ import type {
   TrackerShadowSyncOperation,
 } from '@/sync/trackerShadowSyncProtocol'
 import { parseTrackerShadowSyncOperation } from '@/sync/trackerShadowSyncProtocol'
+import {
+  createTrackerSyncFailureGateState,
+  parseTrackerSyncFailureGateState,
+  type TrackerSyncFailureGateState,
+} from '@/sync/trackerSyncFailureGate'
 
 const SHADOW_SYNC_STORAGE_PREFIX = `${STORAGE_PREFIX}:shadowSync:v1:`
 
@@ -38,6 +43,8 @@ export interface TrackerShadowSyncAccountState {
   pendingOperations: TrackerShadowSyncOperation[]
   sealedBatch: TrackerShadowSyncBatch | null
   lastValidation?: TrackerShadowSyncValidation
+  failureGate: TrackerSyncFailureGateState
+  lastDeviceRotationAt: number | null
   updatedAt: string
 }
 
@@ -102,6 +109,12 @@ function parseState(raw: string, accountUserId: string): TrackerShadowSyncAccoun
     || (state.observedExamDate !== null && typeof state.observedExamDate !== 'string')
     || !Array.isArray(state.pendingOperations)
     || (state.sealedBatch !== null && (typeof state.sealedBatch !== 'object' || state.sealedBatch === undefined))
+    || (state.failureGate !== undefined && state.failureGate !== null && (
+      typeof state.failureGate !== 'object' || Array.isArray(state.failureGate)
+    ))
+    || (state.lastDeviceRotationAt !== undefined
+      && state.lastDeviceRotationAt !== null
+      && !isSafeInteger(state.lastDeviceRotationAt))
     || typeof state.updatedAt !== 'string'
   ) {
     throw new Error('Tracker shadow sync persistence failed validation.')
@@ -143,6 +156,8 @@ function parseState(raw: string, accountUserId: string): TrackerShadowSyncAccoun
     ...(isLegacyState ? { lastSyncedAt: undefined } : {}),
     pendingOperations,
     sealedBatch,
+    failureGate: parseTrackerSyncFailureGateState(state.failureGate),
+    lastDeviceRotationAt: state.lastDeviceRotationAt ?? null,
   })
 }
 
@@ -214,6 +229,8 @@ export function createTrackerShadowSyncAccountState(input: {
     observedExamDate: null,
     pendingOperations: [],
     sealedBatch: null,
+    failureGate: createTrackerSyncFailureGateState(),
+    lastDeviceRotationAt: null,
     updatedAt: input.now,
   }
 }

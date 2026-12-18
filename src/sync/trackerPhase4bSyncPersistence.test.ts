@@ -92,6 +92,37 @@ describe('Phase 4B IndexedDB persistence contract', () => {
     await expect(persistence.load(accountUserId)).rejects.toThrow('malformed')
   })
 
+  it('defaults legacy states without gate fields to zero and round-trips gate persistence', async () => {
+    const store = new MemoryKeyValueStore()
+    const persistence = new BrowserTrackerPhase4bSyncPersistence(store)
+    const state = createTrackerPhase4bSyncAccountState({
+      accountUserId, deviceId, localDataEpoch: 'initial', now,
+    })
+    const legacy = { ...state } as Record<string, unknown>
+    delete legacy.failureGate
+    delete legacy.lastDeviceRotationAt
+    store.values.set(accountUserId, JSON.stringify(legacy))
+
+    const restoredLegacy = await persistence.load(accountUserId)
+    expect(restoredLegacy?.failureGate).toEqual({
+      failureCount: 0,
+      nextAttemptAt: null,
+      circuitOpenUntil: null,
+    })
+    expect(restoredLegacy?.lastDeviceRotationAt).toBeNull()
+
+    state.failureGate = {
+      failureCount: 4,
+      nextAttemptAt: Date.parse(now) + 40_000,
+      circuitOpenUntil: null,
+    }
+    state.lastDeviceRotationAt = Date.parse(now)
+    await persistence.save(state)
+    const restored = await persistence.load(accountUserId)
+    expect(restored?.failureGate).toEqual(state.failureGate)
+    expect(restored?.lastDeviceRotationAt).toBe(state.lastDeviceRotationAt)
+  })
+
   it('removes the current device outbox and baseline after permanent account deletion', async () => {
     const store = new MemoryKeyValueStore()
     const persistence = new BrowserTrackerPhase4bSyncPersistence(store)
