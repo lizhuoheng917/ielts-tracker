@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.8-blue?logo=typescript" />
   <img src="https://img.shields.io/badge/Vite-8.1-purple?logo=vite" />
   <img src="https://img.shields.io/badge/TailwindCSS-4.3-38bdf8?logo=tailwindcss" />
+  <a href="https://github.com/the-shop/mitnc/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red" /></a>
   <img src="https://img.shields.io/badge/Zustand-5.0-orange" />
 </p>
 
