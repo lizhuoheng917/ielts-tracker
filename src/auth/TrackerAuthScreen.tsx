@@ -36,6 +36,12 @@ import {
 } from '@/auth/registrationAccess'
 import { safeAuthErrorMessage } from '@/auth/authErrors'
 import { BrandMark } from '@/components/brand/brand-mark'
+import {
+  browserHostname,
+  legacyMigrationTargetForHostname,
+  requestLegacyDomainRegistration,
+  trackerInitialAuthModeForHostname,
+} from '@/migration/legacyDomainMigration'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -111,7 +117,13 @@ export function TrackerAuthLoading() {
   )
 }
 
-export function TrackerAuthScreen({ initialMode }: { initialMode: TrackerAuthMode }) {
+export function TrackerAuthScreen({
+  initialMode,
+  hostname,
+}: {
+  initialMode: TrackerAuthMode
+  hostname?: string
+}) {
   const {
     status,
     user,
@@ -122,7 +134,11 @@ export function TrackerAuthScreen({ initialMode }: { initialMode: TrackerAuthMod
   } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<TrackerAuthMode>(initialMode)
+  const effectiveHostname = hostname ?? browserHostname()
+  const legacyHost = legacyMigrationTargetForHostname(effectiveHostname) !== null
+  const [mode, setMode] = useState<TrackerAuthMode>(() => (
+    trackerInitialAuthModeForHostname(effectiveHostname, initialMode)
+  ))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -139,14 +155,21 @@ export function TrackerAuthScreen({ initialMode }: { initialMode: TrackerAuthMod
   const submitInFlight = useRef(false)
 
   const returnPath = safeAuthReturnPath(new URLSearchParams(location.search).get('returnTo'))
+  const locationPathname = location.pathname
+  const locationSearch = location.search
   const accountServiceReady = status === 'signed-out'
 
   useEffect(() => {
-    setMode(initialMode)
+    setMode(trackerInitialAuthModeForHostname(effectiveHostname, initialMode))
     setError('')
     setMessage('')
     setSignupComplete(false)
-  }, [initialMode])
+  }, [effectiveHostname, initialMode])
+
+  useEffect(() => {
+    if (!legacyHost || locationPathname !== '/register') return
+    requestLegacyDomainRegistration(effectiveHostname, { search: locationSearch })
+  }, [effectiveHostname, legacyHost, locationPathname, locationSearch])
 
   useEffect(() => {
     document.title = `${mode === 'sign-up' ? '注册' : mode === 'forgot' ? '找回密码' : '登录'} · Lexi Tracker`
@@ -180,6 +203,10 @@ export function TrackerAuthScreen({ initialMode }: { initialMode: TrackerAuthMod
 
   const switchMode = (nextMode: TrackerAuthMode) => {
     if (busy) return
+    if (nextMode === 'sign-up' && legacyHost) {
+      requestLegacyDomainRegistration(effectiveHostname, location)
+      return
+    }
     setMode(nextMode)
     setError('')
     setMessage('')
@@ -204,6 +231,10 @@ export function TrackerAuthScreen({ initialMode }: { initialMode: TrackerAuthMod
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!accountServiceReady || submitInFlight.current) return
+    if (mode === 'sign-up' && legacyHost) {
+      requestLegacyDomainRegistration(effectiveHostname, location)
+      return
+    }
     const normalizedEmail = email.trim().toLowerCase()
     if (!normalizedEmail) {
       setError('请输入邮箱地址。')

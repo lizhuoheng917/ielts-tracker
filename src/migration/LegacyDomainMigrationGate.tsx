@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   applyLegacyDomainMigrationPrompt,
-  legacyMigrationDestinationUrl,
+  legacyDomainMigrationPromptDestination,
+  legacyDomainRegistrationPrompt,
   rememberLegacyDomainMigrationDismissal,
   shouldShowLegacyDomainMigration,
   subscribeLegacyDomainMigrationPrompt,
@@ -29,6 +30,7 @@ export function LegacyDomainMigrationDialog({
 }: LegacyDomainMigrationDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const primaryButtonRef = useRef<HTMLButtonElement>(null)
+  const registerBlocked = reason === 'register-blocked'
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -76,6 +78,12 @@ export function LegacyDomainMigrationDialog({
     }
   }, [])
 
+  const describedBy = registerBlocked
+    ? 'legacy-domain-migration-description'
+    : reason === 'ai-blocked'
+      ? 'legacy-domain-migration-description legacy-domain-migration-notice legacy-domain-migration-ai-notice'
+      : 'legacy-domain-migration-description legacy-domain-migration-notice'
+
   return (
     <div
       className="fixed inset-0 z-[300] grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
@@ -91,9 +99,7 @@ export function LegacyDomainMigrationDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="legacy-domain-migration-title"
-        aria-describedby={reason === 'ai-blocked'
-          ? 'legacy-domain-migration-description legacy-domain-migration-notice legacy-domain-migration-ai-notice'
-          : 'legacy-domain-migration-description legacy-domain-migration-notice'}
+        aria-describedby={describedBy}
         tabIndex={-1}
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
@@ -106,7 +112,9 @@ export function LegacyDomainMigrationDialog({
           本站已迁移至新域名 {target.newHostname}
         </h2>
         <p id="legacy-domain-migration-description" className="mt-2.5 text-sm leading-7 text-muted-foreground">
-          本站已迁移至新域名 <strong className="font-semibold text-foreground">{target.newHostname}</strong>，旧地址已停止使用；请前往新域名登录使用。
+          {registerBlocked
+            ? <>本站已迁移至新域名 <strong className="font-semibold text-foreground">{target.newHostname}</strong>，新用户注册请前往新网址完成。</>
+            : <>本站已迁移至新域名 <strong className="font-semibold text-foreground">{target.newHostname}</strong>，旧地址已停止使用；请前往新域名登录使用。</>}
         </p>
         {reason === 'ai-blocked' && (
           <p
@@ -116,13 +124,15 @@ export function LegacyDomainMigrationDialog({
             AI 功能已停止在旧地址提供，请前往新域名登录后使用。
           </p>
         )}
-        <div
-          id="legacy-domain-migration-notice"
-          className="mt-4 rounded-xl border border-warning/30 bg-warning-surface/50 p-3.5 text-[13px] leading-6 text-foreground"
-        >
-          <strong className="block text-xs font-semibold text-warning-foreground">提醒</strong>
-          <p className="mt-1">如本机旧地址里还有未同步的学习内容，请先登录并确认同步完成，再前往新域名，避免内容丢失。</p>
-        </div>
+        {!registerBlocked && (
+          <div
+            id="legacy-domain-migration-notice"
+            className="mt-4 rounded-xl border border-warning/30 bg-warning-surface/50 p-3.5 text-[13px] leading-6 text-foreground"
+          >
+            <strong className="block text-xs font-semibold text-warning-foreground">提醒</strong>
+            <p className="mt-1">如本机旧地址里还有未同步的学习内容，请先登录并确认同步完成，再前往新域名，避免内容丢失。</p>
+          </div>
+        )}
         <div className="mt-5 grid gap-2.5">
           <button
             ref={primaryButtonRef}
@@ -130,14 +140,14 @@ export function LegacyDomainMigrationDialog({
             className="min-h-11 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-95 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
             onClick={() => onNavigate(destinationUrl)}
           >
-            前往新域名登录
+            {registerBlocked ? '前往新网址注册' : '前往新域名登录'}
           </button>
           <button
             type="button"
             className="min-h-11 rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
             onClick={onDismiss}
           >
-            我还有未同步内容，先同步
+            {registerBlocked ? '返回' : '我还有未同步内容，先同步'}
           </button>
         </div>
       </div>
@@ -179,6 +189,10 @@ export function LegacyDomainMigrationGate({
     const currentLocation = location ?? browserLocation()
     const currentHostname = hostname ?? currentLocation.hostname
     if (!currentHostname) return null
+    if (currentLocation.pathname === '/register') {
+      const registrationPrompt = legacyDomainRegistrationPrompt(currentHostname, currentLocation)
+      if (registrationPrompt) return registrationPrompt
+    }
     const currentStorage = storage === undefined ? browserSessionStorage() : storage
     const target = shouldShowLegacyDomainMigration({ hostname: currentHostname }, currentStorage)
     return target ? { target, reason: 'entry' } : null
@@ -191,7 +205,7 @@ export function LegacyDomainMigrationGate({
 
   if (!prompt) return null
 
-  const destinationUrl = legacyMigrationDestinationUrl(prompt.target, location ?? browserLocation())
+  const destinationUrl = legacyDomainMigrationPromptDestination(prompt, location ?? browserLocation())
   return (
     <LegacyDomainMigrationDialog
       reason={prompt.reason}

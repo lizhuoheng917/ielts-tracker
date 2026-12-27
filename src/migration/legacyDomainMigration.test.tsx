@@ -10,12 +10,17 @@ import {
   TRACKER_LEGACY_DOMAIN_MIGRATION,
   applyLegacyDomainMigrationPrompt,
   browserHostname,
+  legacyDomainMigrationPromptDestination,
+  legacyDomainRegistrationPrompt,
   legacyMigrationDestinationUrl,
   legacyMigrationTargetForHostname,
   rememberLegacyDomainMigrationDismissal,
   requestLegacyDomainMigrationPrompt,
+  requestLegacyDomainRegistration,
   shouldShowLegacyDomainMigration,
   subscribeLegacyDomainMigrationPrompt,
+  trackerInitialAuthModeForHostname,
+  trackerLegacyRegistrationUrl,
   type LegacyDomainMigrationPrompt,
 } from './legacyDomainMigration'
 
@@ -213,5 +218,134 @@ describe('tracker legacy domain migration', () => {
       if (previousWindow === undefined) delete globalWithWindow.window
       else globalWithWindow.window = previousWindow
     }
+  })
+
+  it('builds the new-domain registration URL and preserves only a safe returnTo', () => {
+    expect(trackerLegacyRegistrationUrl()).toBe('https://tracker.zhuoheng.me/register')
+    expect(trackerLegacyRegistrationUrl(TRACKER_LEGACY_DOMAIN_MIGRATION, {
+      search: '?returnTo=%2Fplans%3Ftab%3Dai',
+    })).toBe('https://tracker.zhuoheng.me/register?returnTo=%2Fplans%3Ftab%3Dai')
+    expect(trackerLegacyRegistrationUrl(TRACKER_LEGACY_DOMAIN_MIGRATION, {
+      search: '?returnTo=%2Fplans&unrelated=value',
+    })).toBe('https://tracker.zhuoheng.me/register?returnTo=%2Fplans')
+    expect(trackerLegacyRegistrationUrl(TRACKER_LEGACY_DOMAIN_MIGRATION, {
+      search: '?returnTo=https%3A%2F%2Fevil.example',
+    })).toBe('https://tracker.zhuoheng.me/register')
+    expect(trackerLegacyRegistrationUrl(TRACKER_LEGACY_DOMAIN_MIGRATION, {
+      search: '?returnTo=%2F%2Fevil.example',
+    })).toBe('https://tracker.zhuoheng.me/register')
+    expect(trackerLegacyRegistrationUrl(TRACKER_LEGACY_DOMAIN_MIGRATION, {
+      search: '?returnTo=%2Fregister',
+    })).toBe('https://tracker.zhuoheng.me/register')
+  })
+
+  it('never enters the sign-up form on the legacy host and keeps new-domain registration unchanged', () => {
+    expect(trackerInitialAuthModeForHostname('ielts-tracker-6km.pages.dev', 'sign-up')).toBe('sign-in')
+    expect(trackerInitialAuthModeForHostname('ielts-tracker-6km.pages.dev', 'sign-in')).toBe('sign-in')
+    expect(trackerInitialAuthModeForHostname('ielts-tracker-6km.pages.dev', 'forgot')).toBe('forgot')
+    expect(trackerInitialAuthModeForHostname('tracker.zhuoheng.me', 'sign-up')).toBe('sign-up')
+    expect(trackerInitialAuthModeForHostname('localhost', 'sign-up')).toBe('sign-up')
+    expect(trackerInitialAuthModeForHostname('lexi-ielts-staging.pages.dev', 'sign-up')).toBe('sign-up')
+    expect(trackerInitialAuthModeForHostname('sub.ielts-tracker-6km.pages.dev', 'sign-up')).toBe('sign-up')
+  })
+
+  it('forces a register-blocked prompt even after dismissal and ignores non-legacy hosts', () => {
+    const target = TRACKER_LEGACY_DOMAIN_MIGRATION
+    const storage = memoryStorage({
+      [LEGACY_DOMAIN_MIGRATION_SESSION_KEY]: target.legacyHostname,
+    })
+    expect(shouldShowLegacyDomainMigration({ hostname: target.legacyHostname }, storage)).toBeNull()
+
+    const location = { pathname: '/login', search: '?returnTo=%2Fplans%3Ftab%3Dai', hash: '#today' }
+    const registryPrompt = legacyDomainRegistrationPrompt(target.legacyHostname, location)
+    expect(registryPrompt).toEqual({
+      target,
+      reason: 'register-blocked',
+      registrationUrl: 'https://tracker.zhuoheng.me/register?returnTo=%2Fplans%3Ftab%3Dai',
+    })
+    expect(legacyDomainMigrationPromptDestination(registryPrompt!, location))
+      .toBe('https://tracker.zhuoheng.me/register?returnTo=%2Fplans%3Ftab%3Dai')
+
+    const events: LegacyDomainMigrationPrompt[] = []
+    const unsubscribe = subscribeLegacyDomainMigrationPrompt(prompt => events.push(prompt))
+    expect(requestLegacyDomainRegistration(target.legacyHostname, location)).toEqual(registryPrompt)
+    expect(events).toHaveLength(1)
+    expect(requestLegacyDomainRegistration('tracker.zhuoheng.me', location)).toBeNull()
+    expect(requestLegacyDomainRegistration('localhost', location)).toBeNull()
+    expect(requestLegacyDomainRegistration('lexi-ielts-staging.pages.dev', location)).toBeNull()
+    expect(requestLegacyDomainRegistration('sub.ielts-tracker-6km.pages.dev', location)).toBeNull()
+    expect(events).toHaveLength(1)
+    unsubscribe()
+  })
+
+  it('renders the register-blocked dialog copy and actions', () => {
+    const html = renderToStaticMarkup(
+      <LegacyDomainMigrationDialog
+        target={TRACKER_LEGACY_DOMAIN_MIGRATION}
+        destinationUrl="https://tracker.zhuoheng.me/register?returnTo=%2Fplans"
+        reason="register-blocked"
+        onNavigate={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(html).toContain('role="alertdialog"')
+    expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('data-migration-reason="register-blocked"')
+    expect(html).toContain('aria-describedby="legacy-domain-migration-description"')
+    expect(html).toContain('本站已迁移至新域名 <strong class="font-semibold text-foreground">tracker.zhuoheng.me</strong>，新用户注册请前往新网址完成。')
+    expect(html).toContain('前往新网址注册')
+    expect(html).toContain('>返回</button>')
+    expect(html).not.toContain('我还有未同步内容，先同步')
+    expect(html).not.toContain('AI 功能已停止在旧地址提供')
+    expect(html).not.toContain('如本机旧地址里还有未同步的学习内容')
+  })
+
+  it('renders the register-blocked gate for old /register even after dismissal and skips new hosts', () => {
+    const legacyRegisterHtml = renderToStaticMarkup(
+      <LegacyDomainMigrationGate
+        hostname="ielts-tracker-6km.pages.dev"
+        location={{
+          hostname: 'ielts-tracker-6km.pages.dev',
+          pathname: '/register',
+          search: '?returnTo=%2Fplans',
+          hash: '',
+        }}
+        storage={memoryStorage({ [LEGACY_DOMAIN_MIGRATION_SESSION_KEY]: 'ielts-tracker-6km.pages.dev' })}
+        navigate={() => {}}
+      />,
+    )
+
+    expect(legacyRegisterHtml).toContain('data-migration-reason="register-blocked"')
+    expect(legacyRegisterHtml).toContain('新用户注册请前往新网址完成。')
+    expect(legacyRegisterHtml).toContain('前往新网址注册')
+    expect(legacyRegisterHtml).toContain('>返回</button>')
+
+    expect(renderToStaticMarkup(
+      <LegacyDomainMigrationGate
+        hostname="tracker.zhuoheng.me"
+        location={{ hostname: 'tracker.zhuoheng.me', pathname: '/register', search: '?returnTo=%2Fplans', hash: '' }}
+        storage={null}
+        navigate={() => {}}
+      />,
+    )).toBe('')
+
+    expect(renderToStaticMarkup(
+      <LegacyDomainMigrationGate
+        hostname="localhost"
+        location={{ hostname: 'localhost', pathname: '/register', search: '', hash: '' }}
+        storage={null}
+        navigate={() => {}}
+      />,
+    )).toBe('')
+
+    expect(renderToStaticMarkup(
+      <LegacyDomainMigrationGate
+        hostname="ielts-tracker-6km.pages.dev"
+        location={{ hostname: 'ielts-tracker-6km.pages.dev', pathname: '/login', search: '', hash: '' }}
+        storage={memoryStorage({ [LEGACY_DOMAIN_MIGRATION_SESSION_KEY]: 'ielts-tracker-6km.pages.dev' })}
+        navigate={() => {}}
+      />,
+    )).toBe('')
   })
 })
