@@ -1,6 +1,6 @@
 import { safeAuthReturnPath } from '@/auth/authRouting'
 
-export const DEFAULT_LEXI_ACCOUNT_URL = 'https://lexi-account.pages.dev'
+export const DEFAULT_LEXI_ACCOUNT_URL = 'https://account.zhuoheng.me'
 
 type AccountCenterLocation = Pick<Location, 'pathname' | 'search'>
 

@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-08-19-cross-product-runtime-stabilization",
+  "release": "2026-12-27-zhuoheng-me-custom-domain-migration",
   "Frontend": {
     "status": "changed",
-    "reason": "Tracker now reports signed-in page crashes and real sync failures through the shared privacy-preserving Lexi runtime channel. Reporting is silent, deduplicated for 15 minutes, skipped offline, and does not alter local-first saves, retries, conflict handling or any learner-facing interface."
+    "reason": "Default cross-product links now use https://word.zhuoheng.me for Lexi Words and https://account.zhuoheng.me for Lexi Account. The production build environment contract treats the new Words root as the reviewed production root while keeping the legacy https://lexi-ielts.pages.dev root accepted during the transition. No learning, sync or UI behavior changed."
   },
   "Backend": {
-    "status": "changed",
-    "reason": "The coordinated Lexi backend adds a product-aware aggregate RPC and separates Tracker buckets from Words and Control while retaining the existing rate limit and retention controls. The legacy Words RPC stays backward-compatible throughout the rollout window."
+    "status": "reviewed-not-needed",
+    "reason": "Tracker has no backend source in this repository. Shared Supabase Auth Redirect URLs and the Lexi Edge Function origin allowlists live in the lexi-ielts repository and are handled separately by Muse."
   },
   "Admin": {
-    "status": "changed",
-    "reason": "The coordinated Lexi Control release identifies Tracker separately and shows only recurring coarse error combinations, so administrators can investigate real failures without receiving account identity, error text, URLs or learning content."
+    "status": "reviewed-not-needed",
+    "reason": "Tracker changes do not touch any Lexi Control admin surface or admin RPC; admin views remain unchanged."
   },
   "Deployment": {
-    "status": "deployed",
-    "reason": "The shared production migration and matching Lexi Control release are active. The final Tracker production bundle contains the product-aware runtime RPC and the verified source SHA, and the stable Pages domain serves that exact artifact."
+    "status": "not-deployed",
+    "reason": "Code-only change; not committed, pushed or deployed. Muse must bind the Tracker Cloudflare Pages custom domain, update Supabase Auth Redirect URLs and update .env.production VITE_LEXI_WORDS_APP_URL to https://word.zhuoheng.me before release."
   },
   "Verification": {
     "status": "passed",
-    "reason": "The complete Tracker release gate passed: typecheck, lint, 88 test files with 549 tests, production build and bundle scan. The coordinated Lexi full-stack release gate and cross-repository writing contract parity also passed. Authenticated production acceptance restored the existing local-first workspace without changing records, loaded the Words summary, and confirmed the deployed bundle includes the product-aware runtime reporter and release SHA."
+    "reason": "Tracker release gate passed: typecheck, lint, 89 test files with 567 tests, production build and bundle contract verification. Lexi full-stack origin tests covering new and legacy origins also passed locally."
   }
 }

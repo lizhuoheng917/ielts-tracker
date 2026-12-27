@@ -7,7 +7,14 @@ import {
 
 describe('Lexi Words product link', () => {
   it('uses the reviewed Words production root when no override is configured', () => {
+    expect(DEFAULT_LEXI_WORDS_URL).toBe('https://word.zhuoheng.me')
     expect(resolveLexiWordsUrl()).toBe(`${DEFAULT_LEXI_WORDS_URL}/`)
+  })
+
+  it('keeps the legacy pages.dev Words root usable as an explicit transition override', () => {
+    expect(resolveLexiWordsUrl({ wordsAppUrl: 'https://lexi-ielts.pages.dev' })).toBe(
+      'https://lexi-ielts.pages.dev/',
+    )
   })
 
   it('accepts a secure product root and loopback HTTP only during development', () => {

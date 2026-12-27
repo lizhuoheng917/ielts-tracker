@@ -13,7 +13,7 @@ describe('Lexi Words daily summary card', () => {
           summary: createWordsDailySummaryPreview('2026-08-12'),
           refreshedAt: '2026-08-12T05:30:00.000Z',
         }}
-        wordsUrl="https://lexi-ielts.pages.dev/"
+        wordsUrl="https://word.zhuoheng.me/"
         onRefresh={() => undefined}
       />,
     )
@@ -24,7 +24,7 @@ describe('Lexi Words daily summary card', () => {
     expect(html).toContain('今日练习')
     expect(html).toContain('待复习')
     expect(html).toContain('Tracker 本地记录保持独立')
-    expect(html).toContain('href="https://lexi-ielts.pages.dev/"')
+    expect(html).toContain('href="https://word.zhuoheng.me/"')
     expect(html).toContain('target="_blank"')
     expect(html).toContain('rel="noopener noreferrer"')
   })
@@ -33,7 +33,7 @@ describe('Lexi Words daily summary card', () => {
     const html = renderToStaticMarkup(
       <WordsDailySummaryCard
         state={{ status: 'unavailable', summary: null, refreshedAt: null }}
-        wordsUrl="https://lexi-ielts.pages.dev/"
+        wordsUrl="https://word.zhuoheng.me/"
         onRefresh={() => undefined}
       />,
     )

@@ -39,9 +39,9 @@ Lexi Tracker 是 Lexi IELTS 旗下的本地优先学习追踪应用，将**学�
 
 ### 🌐 在线体验
 
-> [**ielts-tracker-6km.pages.dev**](https://ielts-tracker-6km.pages.dev)
+> [**tracker.zhuoheng.me**](https://tracker.zhuoheng.me)
 
-点击上方链接即可在线预览。基础记录可直接在本机使用；登录并确认数据归属后，计划、练习、模考和考试日期会自动同步，Lexi 内置 AI 也可使用。
+过渡期旧地址 [ielts-tracker-6km.pages.dev](https://ielts-tracker-6km.pages.dev) 仍可访问。点击上方链接即可在线预览。基础记录可直接在本机使用；登录并确认数据归属后，计划、练习、模考和考试日期会自动同步，Lexi 内置 AI 也可使用。
 
 ---
 

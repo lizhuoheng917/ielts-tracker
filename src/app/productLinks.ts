@@ -1,4 +1,4 @@
-export const DEFAULT_LEXI_WORDS_URL = 'https://lexi-ielts.pages.dev'
+export const DEFAULT_LEXI_WORDS_URL = 'https://word.zhuoheng.me'
 
 export type LexiWordsLinkEnvironment = {
   wordsAppUrl?: unknown

@@ -1,7 +1,7 @@
 import {
   TRACKER_PRODUCTION_PROJECT_REF,
   TRACKER_PRODUCTION_URL,
-  TRACKER_PRODUCTION_WORDS_URL,
+  TRACKER_PRODUCTION_WORDS_URLS,
 } from './production-build-env-contract.mjs'
 
 export const TRACKER_STAGING_PROJECT_REF = 'kkynryhceurvnylprxyx'
@@ -16,7 +16,7 @@ export function validateProductionBundleText(bundleText) {
   if (!bundleText.includes(TRACKER_PRODUCTION_URL)) {
     errors.push('Production bundle does not contain the reviewed Lexi production project URL.')
   }
-  if (!bundleText.includes(TRACKER_PRODUCTION_WORDS_URL)) {
+  if (!TRACKER_PRODUCTION_WORDS_URLS.some(url => bundleText.includes(url))) {
     errors.push('Production bundle does not contain the reviewed Lexi Words production root.')
   }
   if (bundleText.includes(TRACKER_STAGING_URL)) {

@@ -9,11 +9,12 @@ import {
 
 describe('Lexi Account center hand-off', () => {
   it('uses the reviewed HTTPS account center by default and sends only source plus a safe Tracker return path', () => {
+    expect(DEFAULT_LEXI_ACCOUNT_URL).toBe('https://account.zhuoheng.me')
     expect(resolveLexiAccountCenterUrl()).toBe(`${DEFAULT_LEXI_ACCOUNT_URL}/`)
     expect(trackerLexiAccountCenterUrl({
       pathname: '/plans',
       search: '?view=week',
-    })).toBe('https://lexi-account.pages.dev/?source=tracker&returnTo=%2Fplans%3Fview%3Dweek')
+    })).toBe('https://account.zhuoheng.me/?source=tracker&returnTo=%2Fplans%3Fview%3Dweek')
   })
 
   it('prefers a configured HTTPS account-center origin', () => {
@@ -21,6 +22,9 @@ describe('Lexi Account center hand-off', () => {
       { pathname: '/settings', search: '' },
       { accountCenterUrl: 'https://account-staging.lexi.example/' },
     )).toBe('https://account-staging.lexi.example/?source=tracker&returnTo=%2Fsettings')
+    expect(resolveLexiAccountCenterUrl({
+      accountCenterUrl: 'https://lexi-account.pages.dev',
+    })).toBe('https://lexi-account.pages.dev/')
   })
 
   it('fails closed for malformed, credentialed, non-root, and insecure remote values', () => {
@@ -54,11 +58,11 @@ describe('Lexi Account center hand-off', () => {
     expect(trackerLexiAccountCenterUrl({
       pathname: '//outside.example',
       search: '?token=not-forwarded',
-    })).toBe('https://lexi-account.pages.dev/?source=tracker&returnTo=%2F')
+    })).toBe('https://account.zhuoheng.me/?source=tracker&returnTo=%2F')
     expect(trackerLexiAccountCenterUrl({
       pathname: '/login',
       search: '?returnTo=%2Fplans',
-    })).toBe('https://lexi-account.pages.dev/?source=tracker&returnTo=%2F')
+    })).toBe('https://account.zhuoheng.me/?source=tracker&returnTo=%2F')
 
     expect(safeTrackerAccountCenterReturnPath({
       pathname: '/plans',
@@ -67,6 +71,6 @@ describe('Lexi Account center hand-off', () => {
     expect(trackerLexiAccountCenterUrl({
       pathname: '/plans',
       search: '?view=week&refresh_token=do-not-forward',
-    })).toBe('https://lexi-account.pages.dev/?source=tracker&returnTo=%2Fplans%3Fview%3Dweek')
+    })).toBe('https://account.zhuoheng.me/?source=tracker&returnTo=%2Fplans%3Fview%3Dweek')
   })
 })

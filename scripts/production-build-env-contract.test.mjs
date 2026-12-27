@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  TRACKER_LEGACY_PRODUCTION_WORDS_URL,
   TRACKER_PRODUCTION_PROJECT_REF,
   TRACKER_PRODUCTION_URL,
   TRACKER_PRODUCTION_WORDS_URL,
@@ -17,7 +18,15 @@ const validEnvironment = {
 
 describe('Tracker production build environment', () => {
   it('accepts only the reviewed shared Lexi production connection', () => {
+    expect(TRACKER_PRODUCTION_WORDS_URL).toBe('https://word.zhuoheng.me')
     expect(validateProductionBuildEnvironment(validEnvironment)).toEqual([])
+  })
+
+  it('keeps the legacy pages.dev Words root accepted during the transition', () => {
+    expect(validateProductionBuildEnvironment({
+      ...validEnvironment,
+      VITE_LEXI_WORDS_APP_URL: TRACKER_LEGACY_PRODUCTION_WORDS_URL,
+    })).toEqual([])
   })
 
   it('fails closed when any production connection value is missing or points at staging', () => {
