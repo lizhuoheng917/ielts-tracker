@@ -1,0 +1,13 @@
+{
+  "name": "Lexi Tracker",
+  "short_name": "Tracker",
+  "description": "Lexi Tracker：记录、计划并复盘你的雅思学习进度。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#4338ca",
+  "icons": [
+    { "src": "/brand/lexi-tracker-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/brand/lexi-tracker-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

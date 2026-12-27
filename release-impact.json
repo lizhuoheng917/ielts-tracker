@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-27-legacy-registration-block",
+  "release": "2026-12-27-pwa-home-screen-icons",
   "Frontend": {
     "status": "changed",
-    "reason": "Round 5 blocks new-user registration on the legacy Tracker host by reusing the existing migration mapping and Gate. The shared module adds a register-blocked prompt reason, derives https://tracker.zhuoheng.me/register while preserving only safe returnTo, forces the dialog even after session dismissal, and keeps the old /register route out of sign-up mode. TrackerAuthScreen intercepts the create-account entry and direct /register navigation, while new domain, localhost and staging keep the normal registration route. Existing legacy-domain migration, AI gateway blocking, login, password recovery and sync flows remain intact; tests cover registration URL safety, legacy-host sign-up blocking, forced prompts and new-host normal paths."
+    "reason": "Round 6 adds Tracker iPhone/Android home-screen install metadata and icons. index.html now declares apple-mobile-web-app-capable, apple-mobile-web-app-title Lexi Tracker, a manifest link and a 180x180 apple-touch-icon. public/manifest.webmanifest defines the Lexi Tracker standalone PWA with brand theme #4338ca, background #f9fafb and 192/512 maskable PNG icons. The three opaque PNGs are rasterized from the existing public/favicon.svg via the stdlib-only scripts/generate-pwa-icons.mjs using the available GraphicsMagick gm binary, with no new dependency; scripts/pwa-assets-contract.mjs and its Vitest suite verify head, manifest and 180/192/512 dimensions, while verify-production-bundle checks the built dist copies."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Round 5 changes no Supabase, Edge Function, origin allowlist, CORS or backend source. The Tracker repository has no backend source; backend allowlist cleanup remains under Muse's separate handling."
+    "reason": "Round 6 changes no Supabase, Edge Function, origin allowlist, CORS or backend source. The Tracker repository has no backend source; static PWA metadata, manifest and icons are frontend assets only."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "Round 5 does not touch Lexi Control admin surfaces, admin RPCs or admin environment files."
+    "reason": "Round 6 does not touch Lexi Control admin surfaces, admin RPCs, admin environment files or admin bundle verification."
   },
   "Deployment": {
     "status": "not-deployed",
@@ -19,6 +19,6 @@
   },
   "Verification": {
     "status": "passed",
-    "reason": "Tracker release gate passed: verify:impact, typecheck, lint (0 warnings/0 errors), 91 test files with 586 tests (including the 15-test migration suite and 4-test legacy-domain AI guard suite), production build and bundle contract verification."
+    "reason": "Tracker release gate passed: verify:impact, typecheck, lint (0 warnings/0 errors), 92 test files with 589 tests (including the new 3-test PWA asset contract suite), production build and bundle/PWA asset contract verification."
   }
 }
