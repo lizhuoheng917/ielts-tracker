@@ -1,6 +1,7 @@
 import type { AiArtifact, AiRun } from './contracts'
 import type { AiContextSnapshotV1 } from './contracts'
 import { AiGatewayError, type AiGateway, type ManagedAiPurpose } from './gateway'
+import { assertLegacyDomainAiAllowed } from './legacyDomainAiGuard'
 import { managedAiGateway } from './managedGateway'
 import {
   parseStructuredAiOutput,
@@ -34,6 +35,7 @@ export interface ReadOnlyAiExecutionResult<
 export interface ReadOnlyAiExecutionDependencies {
   managedGateway?: AiGateway
   createId?: () => string
+  hostname?: () => string
 }
 
 function purposeContextForRequest(request: ReadOnlyAiExecutionRequest): unknown {
@@ -109,6 +111,7 @@ export async function executeReadOnlyAi<TPurpose extends ManagedAiPurpose>(
   request: ReadOnlyAiExecutionRequest<TPurpose>,
   dependencies: ReadOnlyAiExecutionDependencies = {},
 ): Promise<ReadOnlyAiExecutionResult<TPurpose>> {
+  assertLegacyDomainAiAllowed(dependencies.hostname?.())
   const purposeContext = purposeContextForRequest(request)
   const createId = dependencies.createId ?? (() => crypto.randomUUID())
   const requestId = createId()

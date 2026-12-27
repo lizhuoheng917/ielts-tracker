@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-27-zhuoheng-me-custom-domain-migration",
+  "release": "2026-12-27-legacy-domain-ai-block",
   "Frontend": {
     "status": "changed",
-    "reason": "Default cross-product links now use https://word.zhuoheng.me for Lexi Words and https://account.zhuoheng.me for Lexi Account. The production build environment contract treats the new Words root as the reviewed production root while keeping the legacy https://lexi-ielts.pages.dev root accepted during the transition. No learning, sync or UI behavior changed."
+    "reason": "Round 3 adds legacy-domain AI gateway interception in both Tracker and Words. Tracker's unified entry (executeReadOnlyAi) and ManagedAiGateway.execute check the exact legacy hostname through the shared migration mapping before any transport, identity or quota call, force-reopen the migration dialog with an AI-blocked notice even after same-session dismissal, and throw a non-retryable controlled CANCELLED error; new domain, localhost, staging and lookalike hosts keep the normal gateway path. Legacy-domain migration gate/state sharing was extended only for forced prompts and AI copy; Round 2 migration behavior and Round 1 URL defaults remain intact."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Tracker has no backend source in this repository. Shared Supabase Auth Redirect URLs and the Lexi Edge Function origin allowlists live in the lexi-ielts repository and are handled separately by Muse."
+    "reason": "Round 3 changes no Supabase, Edge Function, origin allowlist or backend source. The Tracker repository has no backend source; shared lexi-ielts backend files in the working tree are prior-round origin allowlist updates and were not touched in this round."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "Tracker changes do not touch any Lexi Control admin surface or admin RPC; admin views remain unchanged."
+    "reason": "Tracker changes do not touch Lexi Control admin surfaces or admin RPCs. Account and Control have no lexi-ai-gateway calls, so no AI interception was added there."
   },
   "Deployment": {
     "status": "not-deployed",
-    "reason": "Code-only change; not committed, pushed or deployed. Muse must bind the Tracker Cloudflare Pages custom domain, update Supabase Auth Redirect URLs and update .env.production VITE_LEXI_WORDS_APP_URL to https://word.zhuoheng.me before release."
+    "reason": "Code-only change; not committed, pushed or deployed. Muse handles final review and deployment. No backend, Supabase, secret or Cloudflare configuration change is included in this round."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Tracker release gate passed: typecheck, lint, 89 test files with 567 tests, production build and bundle contract verification. Lexi full-stack origin tests covering new and legacy origins also passed locally."
+    "reason": "Tracker release gate passed: verify:impact, typecheck, lint (0 warnings/0 errors), 91 test files with 581 tests (including the new 4-test legacy-domain AI guard suite and 10-test migration suite), production build and bundle contract verification."
   }
 }

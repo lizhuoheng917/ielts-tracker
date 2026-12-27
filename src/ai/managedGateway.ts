@@ -1,6 +1,8 @@
 import type { AiResultEnvelope } from './contracts'
 import type { AiStructuredContentV2 } from './structuredOutputs'
 import { notifyManagedAiQuotaChanged } from './managedAiQuota'
+import { assertLegacyDomainAiAllowed } from './legacyDomainAiGuard'
+import { browserHostname } from '@/migration/legacyDomainMigration'
 import {
   inspectManagedAiDataBinding,
   type ManagedAiDataBindingState,
@@ -66,6 +68,7 @@ export interface ManagedAiGatewayOptions {
   inspectDataBinding?: (accountUserId: string) => ManagedAiDataBindingState
   timeoutMs?: number
   now?: () => Date
+  hostname?: () => string
 }
 
 function retryAfterFromPayload(payload: unknown): number | undefined {
@@ -252,17 +255,20 @@ export class ManagedAiGateway implements AiGateway {
   private readonly inspectDataBinding: (accountUserId: string) => ManagedAiDataBindingState
   private readonly timeoutMs: number
   private readonly now: () => Date
+  private readonly hostname: () => string
 
   constructor(options: ManagedAiGatewayOptions = {}) {
     this.transport = options.transport ?? supabaseTransport
     this.inspectDataBinding = options.inspectDataBinding ?? inspectManagedAiDataBinding
     this.timeoutMs = options.timeoutMs ?? DEFAULT_GATEWAY_TIMEOUT_MS
     this.now = options.now ?? (() => new Date())
+    this.hostname = options.hostname ?? browserHostname
   }
 
   async execute(
     request: AiGatewayRequest,
   ): Promise<AiResultEnvelope<AiStructuredContentV2>> {
+    assertLegacyDomainAiAllowed(this.hostname())
     const wire = createAiGatewayWireRequest(request, this.now())
     const identity = await this.transport.getVerifiedIdentity()
     if (!identity) {

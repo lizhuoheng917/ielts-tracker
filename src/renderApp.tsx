@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import App from '@/App'
@@ -11,14 +12,23 @@ import { ensureDailyCheckinAwardsInitialized } from '@/data/dailyCheckinBootstra
 import type { LocalRecoveryReport } from '@/data/localMutationJournal'
 import { installTrackerCanonicalCrossTabSync } from '@/data/trackerCanonicalCrossTabSync'
 import { retireLegacyCustomAiConfig } from '@/ai/retireLegacyCustomAiConfig'
+import { LegacyDomainMigrationGate } from '@/migration/LegacyDomainMigrationGate'
 import { ensureAiArtifactRepositoryInitialized } from '@/stores/aiArtifactStore'
 import { usePlanStore } from '@/stores/planStore'
 
 export async function renderApp(recoveryReport: LocalRecoveryReport) {
   const root = createRoot(document.getElementById('root')!)
+  const renderRoot = (content: ReactNode) => {
+    root.render(
+      <>
+        {content}
+        <LegacyDomainMigrationGate />
+      </>,
+    )
+  }
   retireLegacyCustomAiConfig()
   if (recoveryReport.status === 'conflict' || recoveryReport.status === 'failed') {
-    root.render(<DataRecoveryGuard report={recoveryReport} />)
+    renderRoot(<DataRecoveryGuard report={recoveryReport} />)
     return
   }
 
@@ -26,7 +36,7 @@ export async function renderApp(recoveryReport: LocalRecoveryReport) {
     ensureDailyCheckinAwardsInitialized()
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'unknown daily-checkin migration error'
-    root.render(<DataRecoveryGuard report={{
+    renderRoot(<DataRecoveryGuard report={{
       status: 'failed',
       checkedAt: new Date().toISOString(),
       detail: `每日打卡防重复数据初始化失败：${detail}`,
@@ -47,7 +57,7 @@ export async function renderApp(recoveryReport: LocalRecoveryReport) {
 
   const executionRepair = await usePlanStore.getState().repairDuplicatePlanExecutions()
   if (executionRepair.status === 'busy' || executionRepair.status === 'failed') {
-    root.render(<DataRecoveryGuard report={{
+    renderRoot(<DataRecoveryGuard report={{
       status: 'failed',
       checkedAt: new Date().toISOString(),
       detail: executionRepair.error?.message || '计划执行唯一性检查失败。',
@@ -72,7 +82,7 @@ export async function renderApp(recoveryReport: LocalRecoveryReport) {
     console.warn(`[data-bootstrap] legacy AI artifact import deferred: ${detail}`)
   }
 
-  root.render(
+  renderRoot(
     <StrictMode>
       <AuthProvider>
         <AccountDialogProvider>
