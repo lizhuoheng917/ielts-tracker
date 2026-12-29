@@ -66,10 +66,10 @@ export function AiSuggestionDialog({ open, onOpenChange }: AiSuggestionDialogPro
     if (quotaAction.blocked) {
       setLocalErrorCode('RATE_LIMITED')
       setLocalError(quotaAction.reason === 'loading'
-        ? '正在读取今日 AI 额度，请稍候。'
+        ? '正在读取共享 AI 额度，请稍候。'
         : quotaAction.reason === 'disabled'
           ? '当前 AI 学习建议暂未开放。'
-          : '今日 AI 额度已用完，请在重置后再试。')
+          : '本周期共享 AI 额度已用完，请在重置后再试。')
       return
     }
 

@@ -27,6 +27,11 @@ import {
   useDevicePresence,
   writeDeviceEvictedNotice,
 } from '@/auth/devicePresence'
+import {
+  formatManagedAiQuotaResetAt,
+  loadAccountAiQuota,
+  type AccountAiQuota,
+} from '@/ai/managedAiQuota'
 import { trackerLexiAccountCenterUrl } from '@/auth/lexiAccountCenter'
 import { requireSupabase } from '@/lib/supabase'
 import { AccountDialogContext } from '@/components/account/accountDialogContext'
@@ -87,6 +92,9 @@ export function LexiAccountDialog({
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [deletionPhrase, setDeletionPhrase] = useState('')
   const [sessionSignOutConfirmation, setSessionSignOutConfirmation] = useState<SessionSignOutConfirmation>(null)
+  const [aiQuota, setAiQuota] = useState<AccountAiQuota | null>(null)
+  const [aiQuotaLoading, setAiQuotaLoading] = useState(false)
+  const [aiQuotaError, setAiQuotaError] = useState(false)
 
   const handleDeviceEvicted = useCallback(() => {
     setError('')
@@ -109,6 +117,23 @@ export function LexiAccountDialog({
     setDeletionPhrase('')
     setSessionSignOutConfirmation(null)
   }, [open])
+
+  useEffect(() => {
+    if (!open || !user) {
+      setAiQuota(null)
+      setAiQuotaLoading(false)
+      setAiQuotaError(false)
+      return
+    }
+    let cancelled = false
+    setAiQuotaLoading(true)
+    setAiQuotaError(false)
+    loadAccountAiQuota()
+      .then((data) => { if (!cancelled) setAiQuota(data) })
+      .catch(() => { if (!cancelled) { setAiQuota(null); setAiQuotaError(true) } })
+      .finally(() => { if (!cancelled) setAiQuotaLoading(false) })
+    return () => { cancelled = true }
+  }, [open, user])
 
   const handleConfirmManagedAiDataBinding = async () => {
     if (busy) return
@@ -271,6 +296,48 @@ export function LexiAccountDialog({
                 <p className="mt-3 text-xs leading-5 text-muted-foreground">
                   这里管理这台设备的 Tracker 学习数据、同步与 AI 使用状态；不会改变 Lexi Words 的本机内容。
                 </p>
+              </section>
+
+              <section
+                aria-labelledby="tracker-ai-quota-title"
+                data-account-scope="tracker-ai-quota"
+                className="space-y-2.5 rounded-xl border border-border/80 bg-background p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p id="tracker-ai-quota-title" className="text-sm font-semibold text-foreground">AI 月度额度概览</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">每 30 天滚动重置 · 与 Lexi Words 共享</p>
+                  </div>
+                  {aiQuota && (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      {aiQuota.remainingRequests} / {aiQuota.cycleLimit} 点
+                    </span>
+                  )}
+                </div>
+                {aiQuotaLoading && (
+                  <p className="text-xs text-muted-foreground">正在读取本期共享 AI 额度…</p>
+                )}
+                {!aiQuotaLoading && aiQuotaError && (
+                  <p className="text-xs text-muted-foreground">暂时无法读取本期共享 AI 额度</p>
+                )}
+                {!aiQuotaLoading && !aiQuotaError && aiQuota && (
+                  <div className="space-y-1.5">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{
+                          width: `${aiQuota.cycleLimit > 0 ? Math.min(100, Math.max(0, Math.round((aiQuota.remainingRequests / aiQuota.cycleLimit) * 100))) : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      已用 {aiQuota.usedRequests} 点 · 剩余 {aiQuota.remainingRequests} 点
+                      {formatManagedAiQuotaResetAt(aiQuota.resetAt)
+                        ? ` · 将于 ${formatManagedAiQuotaResetAt(aiQuota.resetAt)} 重置`
+                        : ''}
+                    </p>
+                  </div>
+                )}
               </section>
 
               <section

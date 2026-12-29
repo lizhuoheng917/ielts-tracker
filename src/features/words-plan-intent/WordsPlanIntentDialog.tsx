@@ -312,7 +312,7 @@ export function WordsPlanIntentDialog({
     ? { blocked: false, reason: null }
     : managedAiQuotaActionState(quotaState)
   const quotaActionLabel = quotaAction.reason === 'exhausted'
-    ? '今日 AI 额度已用完'
+    ? '本周期共享 AI 额度已用完'
     : quotaAction.reason === 'disabled'
       ? '当前 AI 功能未开放'
       : quotaAction.reason === 'loading'

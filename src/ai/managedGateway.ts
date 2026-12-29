@@ -146,7 +146,7 @@ export function mapAiGatewayHttpStatus(status: number, payload?: unknown): AiGat
     return new AiGatewayError(
       'RATE_LIMITED',
       retryAfterSeconds
-        ? '今日 AI 使用次数已用完，请在配额提示的重置时间后重试。'
+        ? '本周期共享 AI 额度已用完，请在配额提示的重置日期后重试。'
         : 'AI 使用较频繁，请稍后再试。',
       true,
       status,

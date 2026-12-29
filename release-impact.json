@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-tracker-nav-perf",
+  "release": "2026-12-29-ai-monthly-shared-pool",
   "Frontend": {
     "status": "changed",
-    "reason": "Add idle two-wave route preloading (skipping offline/saveData), consolidate fragmented Vite 8/Rolldown shared chunks into shared-ui and shared-app while keeping recharts isolated, and add in-memory SWR caching with focus throttling for WordsExecutionProgress."
+    "reason": "Upgrade managedAiQuota, AiQuotaNotice, and AI dialog copy to the rolling 30-day shared AI quota pool (with 32-bit safe setTimeout clamping and M月D日 reset formatting), and add an AI monthly quota overview section inside LexiAccountDialog."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Backend migration 20261229200000_device_lru_limit_and_14d_retention.sql lives in lexi-ielts and has already been applied to Supabase."
+    "reason": "Backend migration 20261229220000_ai_gateway_monthly_shared_pool.sql and Edge Function update live in lexi-ielts."
   },
   "Admin": {
     "status": "reviewed-not-needed",

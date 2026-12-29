@@ -12,9 +12,29 @@ export interface ManagedAiQuota {
   productId: typeof AI_GATEWAY_PRODUCT_ID
   purpose: ManagedAiPurpose
   enabled: boolean
+  quotaPeriod: 'rolling_30d' | 'daily_utc'
+  sharedPool: boolean
+  cycleLimit: number | null
   dailyRequestLimit: number | null
+  usedRequests: number | null
   remainingRequests: number | null
+  costUnits: number | null
+  imageCostUnits: number | null
+  cycleStartAt: string | null
   resetAt: string | null
+}
+
+export interface AccountAiQuota {
+  schemaVersion: 1
+  quotaPeriod: 'rolling_30d'
+  sharedPool: true
+  cycleLimit: number
+  usedRequests: number
+  remainingRequests: number
+  cycleStartAt: string
+  resetAt: string
+  anchorAt: string
+  source: string
 }
 
 export interface ManagedAiQuotaState {
@@ -47,7 +67,10 @@ export function managedAiQuotaActionState(
   if (!state.quota.enabled) {
     return { blocked: true, reason: 'disabled' }
   }
-  if (state.quota.remainingRequests !== null && state.quota.remainingRequests < requiredUnits) {
+  const effectiveRequired = requiredUnits === 2 && state.quota.imageCostUnits !== null
+    ? state.quota.imageCostUnits
+    : state.quota.costUnits ?? requiredUnits
+  if (state.quota.remainingRequests !== null && state.quota.remainingRequests < effectiveRequired) {
     return { blocked: true, reason: 'exhausted' }
   }
   return { blocked: false, reason: null }
@@ -75,6 +98,9 @@ export function parseManagedAiQuota(value: unknown, purpose: ManagedAiPurpose): 
   }
   if (typeof value.enabled !== 'boolean') throw new Error('AI quota enabled state is invalid')
 
+  const sharedPool = value.sharedPool === true
+  const quotaPeriod = value.quotaPeriod === 'rolling_30d' ? 'rolling_30d' : 'daily_utc'
+
   if (!value.enabled) {
     if (value.dailyRequestLimit !== null || value.remainingRequests !== null || value.resetAt !== null) {
       throw new Error('Disabled AI quota response must not expose limits')
@@ -84,31 +110,101 @@ export function parseManagedAiQuota(value: unknown, purpose: ManagedAiPurpose): 
       productId: AI_GATEWAY_PRODUCT_ID,
       purpose,
       enabled: false,
+      quotaPeriod,
+      sharedPool,
+      cycleLimit: null,
       dailyRequestLimit: null,
+      usedRequests: null,
       remainingRequests: null,
+      costUnits: null,
+      imageCostUnits: null,
+      cycleStartAt: null,
       resetAt: null,
     }
   }
 
-  if (!isBoundedCount(value.dailyRequestLimit) || !isBoundedCount(value.remainingRequests)) {
+  const limit = isBoundedCount(value.cycleLimit)
+    ? value.cycleLimit
+    : isBoundedCount(value.dailyRequestLimit)
+      ? value.dailyRequestLimit
+      : null
+
+  if (limit === null || !isBoundedCount(value.remainingRequests)) {
     throw new Error('AI quota counts are invalid')
   }
-  if (value.remainingRequests > value.dailyRequestLimit) {
+  if (value.remainingRequests > limit) {
     throw new Error('AI quota remaining count is invalid')
   }
   if (typeof value.resetAt !== 'string' || !Number.isFinite(Date.parse(value.resetAt))) {
     throw new Error('AI quota reset time is invalid')
   }
 
+  const usedRequests = isBoundedCount(value.usedRequests)
+    ? value.usedRequests
+    : Math.max(0, limit - value.remainingRequests)
+  const costUnits = isBoundedCount(value.costUnits) && value.costUnits >= 1
+    ? value.costUnits
+    : 1
+  const imageCostUnits = isBoundedCount(value.imageCostUnits) && value.imageCostUnits >= 1
+    ? value.imageCostUnits
+    : null
+  const cycleStartAt = typeof value.cycleStartAt === 'string' && Number.isFinite(Date.parse(value.cycleStartAt))
+    ? value.cycleStartAt
+    : null
+
   return {
     schemaVersion: 1,
     productId: AI_GATEWAY_PRODUCT_ID,
     purpose,
     enabled: true,
-    dailyRequestLimit: value.dailyRequestLimit,
+    quotaPeriod,
+    sharedPool,
+    cycleLimit: limit,
+    dailyRequestLimit: limit,
+    usedRequests,
     remainingRequests: value.remainingRequests,
+    costUnits,
+    imageCostUnits,
+    cycleStartAt,
     resetAt: value.resetAt,
   }
+}
+
+export function parseAccountAiQuota(value: unknown): AccountAiQuota {
+  if (!isRecord(value)
+    || value.schemaVersion !== 1
+    || value.quotaPeriod !== 'rolling_30d'
+    || value.sharedPool !== true
+    || !isBoundedCount(value.cycleLimit)
+    || !isBoundedCount(value.usedRequests)
+    || !isBoundedCount(value.remainingRequests)
+    || value.remainingRequests > value.cycleLimit
+    || typeof value.cycleStartAt !== 'string'
+    || !Number.isFinite(Date.parse(value.cycleStartAt))
+    || typeof value.resetAt !== 'string'
+    || !Number.isFinite(Date.parse(value.resetAt))) {
+    throw new Error('Account AI quota response is invalid')
+  }
+  return {
+    schemaVersion: 1,
+    quotaPeriod: 'rolling_30d',
+    sharedPool: true,
+    cycleLimit: value.cycleLimit,
+    usedRequests: value.usedRequests,
+    remainingRequests: value.remainingRequests,
+    cycleStartAt: value.cycleStartAt,
+    resetAt: value.resetAt,
+    anchorAt: typeof value.anchorAt === 'string' ? value.anchorAt : value.cycleStartAt,
+    source: typeof value.source === 'string' ? value.source : 'free_default',
+  }
+}
+
+export async function loadAccountAiQuota(): Promise<AccountAiQuota> {
+  const { supabase } = await import('@/lib/supabase')
+  if (!supabase) throw new Error('AI quota is not configured')
+  const { data, error } = await supabase.rpc('ai_gateway_get_account_quota')
+  if (error) throw new Error('AI 月度额度暂时无法读取')
+  return parseAccountAiQuota(data)
 }
 
 async function invokeManagedAiQuotaRpc(purpose: ManagedAiPurpose): Promise<unknown> {
@@ -140,22 +236,17 @@ export function notifyManagedAiQuotaChanged(purpose: ManagedAiPurpose): void {
   ))
 }
 
-/** Formats the server's UTC reset timestamp in the learner's own local time. */
+/** Formats the server's cycle reset timestamp as local M月D日. */
 export function formatManagedAiQuotaResetAt(resetAt: string): string | null {
   const date = new Date(resetAt)
   if (!Number.isFinite(date.getTime())) return null
-  return new Intl.DateTimeFormat('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date)
+  return `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
 /**
  * Reads once when an AI dialog opens, refreshes after a local managed request
  * settles, and refreshes when the tab regains focus. It deliberately does not
- * poll the database; the one reset-time refresh keeps the display current
- * across the daily UTC boundary without creating background traffic.
+ * poll the database; the reset-time timeout is clamped to 32-bit safe range.
  */
 export function useManagedAiQuota(
   purpose: ManagedAiPurpose,
@@ -208,7 +299,7 @@ export function useManagedAiQuota(
   const resetAt = state.quota?.resetAt
   useEffect(() => {
     if (!active || !resetAt || typeof window === 'undefined') return
-    const delay = Math.max(0, Date.parse(resetAt) - Date.now()) + 300
+    const delay = Math.min(Math.max(0, Date.parse(resetAt) - Date.now()) + 300, 2_147_000_000)
     const timer = window.setTimeout(() => { void refresh() }, delay)
     return () => window.clearTimeout(timer)
   }, [active, refresh, resetAt])

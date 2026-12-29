@@ -431,10 +431,10 @@ export default function Stats() {
     if (reportQuotaAction.blocked) {
       setReportErrorCode('RATE_LIMITED')
       setReportError(reportQuotaAction.reason === 'loading'
-        ? '正在读取今日 AI 额度，请稍候。'
+        ? '正在读取共享 AI 额度，请稍候。'
         : reportQuotaAction.reason === 'disabled'
           ? '当前 AI 学习分析暂未开放。'
-          : '今日 AI 额度已用完，请在重置后再试。')
+          : '本周期共享 AI 额度已用完，请在重置后再试。')
       setReportState('idle')
       return
     }

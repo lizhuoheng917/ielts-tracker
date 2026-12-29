@@ -247,10 +247,10 @@ export function AIChatPanel({
     if (!trimmed || isLoading) return
     if (quotaAction.blocked) {
       setError(quotaAction.reason === 'loading'
-        ? '正在读取今日 AI 额度，请稍候。'
+        ? '正在读取共享 AI 额度，请稍候。'
         : quotaAction.reason === 'disabled'
           ? '当前 AI 计划草稿功能暂未开放。'
-          : '今日 AI 额度已用完，请在重置后再试。')
+          : '本周期共享 AI 额度已用完，请在重置后再试。')
       return
     }
     if (!taskScopeKey || !taskKey || artifactAccess.status === 'locked') {

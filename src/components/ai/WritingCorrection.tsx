@@ -427,10 +427,10 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
     if (quotaAction.blocked) {
       setError({
         message: quotaAction.reason === 'loading'
-          ? '正在读取今日 AI 额度，请稍候。'
+          ? '正在读取共享 AI 额度，请稍候。'
           : deepAnalysis && quotaState.quota?.remainingRequests === 1
-            ? '深度分析需要 2 个额度单位，今天只剩 1 个。你仍可改用普通分析。'
-            : '今日 AI 额度不足，请在重置后再试。',
+            ? '带图片深度分析需要 2 个共享点数，当前只剩 1 点。你仍可改用文字题目。'
+            : '本周期共享 AI 额度不足，请在重置后再试。',
         code: 'AI_QUOTA_UNAVAILABLE',
       })
       setStatus('error')
@@ -711,7 +711,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-foreground">启用深度分析</span>
-            <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">使用完整题目生成更深入的报告；每次占用 2 个每日额度单位。</span>
+            <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">使用完整题目生成更深入的报告；带图片时每次消耗 2 个共享点数。</span>
           </span>
         </label>
         <div className="grid gap-3 sm:grid-cols-2">

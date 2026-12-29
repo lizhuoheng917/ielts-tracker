@@ -693,7 +693,7 @@ describe('managed AI gateway HTTP error mapping', () => {
       message: 'secret upstream body',
     })
     expect(error.retryAfterSeconds).toBe(12)
-    expect(error.message).toContain('重置时间')
+    expect(error.message).toContain('重置日期')
     expect(error.message).not.toContain('12 秒')
     expect(error.message).not.toContain('secret upstream body')
   })

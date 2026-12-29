@@ -9,6 +9,28 @@ import {
 
 const resetAt = '2026-08-05T00:00:00.000Z'
 
+function makeQuota(overrides: Partial<import('./managedAiQuota').ManagedAiQuota> = {}): import('./managedAiQuota').ManagedAiQuota {
+  const limit = overrides.enabled === false ? null : (overrides.cycleLimit ?? overrides.dailyRequestLimit ?? 6)
+  const remaining = overrides.enabled === false ? null : (overrides.remainingRequests ?? 4)
+  return {
+    schemaVersion: 1,
+    productId: 'tracker',
+    purpose: 'words_plan_recommendation',
+    enabled: true,
+    quotaPeriod: 'rolling_30d',
+    sharedPool: true,
+    cycleLimit: limit,
+    dailyRequestLimit: limit,
+    usedRequests: limit !== null && remaining !== null ? Math.max(0, limit - remaining) : null,
+    remainingRequests: remaining,
+    costUnits: overrides.enabled === false ? null : 1,
+    imageCostUnits: null,
+    cycleStartAt: overrides.enabled === false ? null : '2026-07-06T00:00:00.000Z',
+    resetAt: overrides.enabled === false ? null : resetAt,
+    ...overrides,
+  }
+}
+
 describe('managed AI quota preview contract', () => {
   it('accepts only the requested enabled feature and its bounded own-account summary', () => {
     expect(parseManagedAiQuota({
@@ -19,13 +41,15 @@ describe('managed AI quota preview contract', () => {
       dailyRequestLimit: 6,
       remainingRequests: 4,
       resetAt,
-    }, 'learning_analysis')).toEqual({
+    }, 'learning_analysis')).toMatchObject({
       schemaVersion: 1,
       productId: 'tracker',
       purpose: 'learning_analysis',
       enabled: true,
+      cycleLimit: 6,
       dailyRequestLimit: 6,
       remainingRequests: 4,
+      costUnits: 1,
       resetAt,
     })
   })
@@ -97,7 +121,7 @@ describe('managed AI quota preview contract', () => {
   })
 
   it('formats only valid reset instants for the learner locale', () => {
-    expect(formatManagedAiQuotaResetAt(resetAt)).toMatch(/\d{2}:\d{2}/)
+    expect(formatManagedAiQuotaResetAt(resetAt)).toMatch(/^\d{1,2}月\d{1,2}日$/)
     expect(formatManagedAiQuotaResetAt('not-a-time')).toBeNull()
   })
 
@@ -108,27 +132,11 @@ describe('managed AI quota preview contract', () => {
     })
     expect(managedAiQuotaActionState({
       status: 'ready',
-      quota: {
-        schemaVersion: 1,
-        productId: 'tracker',
-        purpose: 'words_plan_recommendation',
-        enabled: false,
-        dailyRequestLimit: null,
-        remainingRequests: null,
-        resetAt: null,
-      },
+      quota: makeQuota({ enabled: false }),
     })).toEqual({ blocked: true, reason: 'disabled' })
     expect(managedAiQuotaActionState({
       status: 'ready',
-      quota: {
-        schemaVersion: 1,
-        productId: 'tracker',
-        purpose: 'words_plan_recommendation',
-        enabled: true,
-        dailyRequestLimit: 4,
-        remainingRequests: 0,
-        resetAt,
-      },
+      quota: makeQuota({ dailyRequestLimit: 4, cycleLimit: 4, remainingRequests: 0 }),
     })).toEqual({ blocked: true, reason: 'exhausted' })
   })
 
@@ -139,30 +147,20 @@ describe('managed AI quota preview contract', () => {
     })
     expect(managedAiQuotaActionState({
       status: 'ready',
-      quota: {
-        schemaVersion: 1,
-        productId: 'tracker',
-        purpose: 'words_plan_recommendation',
-        enabled: true,
-        dailyRequestLimit: 4,
-        remainingRequests: 2,
-        resetAt,
-      },
+      quota: makeQuota({ dailyRequestLimit: 4, cycleLimit: 4, remainingRequests: 2 }),
     })).toEqual({ blocked: false, reason: null })
   })
 
   it('requires two remaining units only for an explicitly selected deep action', () => {
     const oneRemaining = {
       status: 'ready' as const,
-      quota: {
-        schemaVersion: 1 as const,
-        productId: 'tracker' as const,
-        purpose: 'writing_feedback' as const,
-        enabled: true,
+      quota: makeQuota({
+        purpose: 'writing_feedback',
         dailyRequestLimit: 6,
+        cycleLimit: 6,
         remainingRequests: 1,
-        resetAt,
-      },
+        imageCostUnits: 2,
+      }),
     }
     expect(managedAiQuotaActionState(oneRemaining, 1)).toEqual({ blocked: false, reason: null })
     expect(managedAiQuotaActionState(oneRemaining, 2)).toEqual({ blocked: true, reason: 'exhausted' })

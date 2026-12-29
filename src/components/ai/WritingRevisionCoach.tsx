@@ -248,7 +248,7 @@ export function WritingRevisionCoach({
     }
     if (quotaAction.blocked) {
       setStatus('error')
-      setError(quotaAction.reason === 'loading' ? '正在读取今日 AI 额度，请稍候。' : '今日改写复查额度不足，请在重置后再试。')
+      setError(quotaAction.reason === 'loading' ? '正在读取共享 AI 额度，请稍候。' : '本周期共享 AI 额度不足，请在重置后再试。')
       return
     }
     if (selectedKeys.length < 1 || selectedKeys.length > 3) {

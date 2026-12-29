@@ -46,7 +46,7 @@ export function AiQuotaNotice({
         aria-live="polite"
       >
         <Gauge className="size-3.5 shrink-0" aria-hidden="true" />
-        暂时无法读取今日 AI 使用次数，不影响本次生成。
+        暂时无法读取共享 AI 额度，不影响本次生成。
       </div>
     )
   }
@@ -60,7 +60,7 @@ export function AiQuotaNotice({
         aria-live="polite"
       >
         <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-        正在读取今日 AI 使用次数…
+        正在读取共享 AI 额度…
       </div>
     )
   }
@@ -78,8 +78,12 @@ export function AiQuotaNotice({
     )
   }
 
-  const resetTime = quota.resetAt ? formatManagedAiQuotaResetAt(quota.resetAt) : null
-  if (quota.remainingRequests !== null && quota.remainingRequests < costUnits) {
+  const effectiveCost = costUnits === 2 && quota.imageCostUnits !== null
+    ? quota.imageCostUnits
+    : quota.costUnits ?? costUnits
+  const limit = quota.cycleLimit ?? quota.dailyRequestLimit
+  const resetDate = quota.resetAt ? formatManagedAiQuotaResetAt(quota.resetAt) : null
+  if (quota.remainingRequests !== null && quota.remainingRequests < effectiveCost) {
     return (
       <div
         className={cn('flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-200', className)}
@@ -87,11 +91,11 @@ export function AiQuotaNotice({
         aria-live="polite"
       >
         <Gauge className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>{costUnits === 2 && quota.remainingRequests === 1 ? '剩余额度不足以进行深度分析。' : '今日 AI 额度已用完。'}</span>
-        {resetTime && (
+        <span>{effectiveCost > 1 && quota.remainingRequests > 0 ? '剩余共享点数不足以进行深度分析。' : '本周期共享 AI 额度已用完。'}</span>
+        {resetDate && (
           <span className="inline-flex items-center gap-1">
             <Clock3 className="size-3" aria-hidden="true" />
-            于本地时间 {resetTime} 重置
+            将于 {resetDate} 重置
           </span>
         )}
       </div>
@@ -105,12 +109,12 @@ export function AiQuotaNotice({
         aria-live="polite"
       >
         <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
-        <span>请求已提交，额度仅临时占用；生成失败会自动恢复。</span>
-        {resetTime && (
+        <span>请求已提交，点数仅临时占用；生成失败会自动恢复。</span>
+        {resetDate && (
           <span className="inline-flex items-center gap-1 text-muted-foreground">
             <span aria-hidden="true">·</span>
             <Clock3 className="size-3" aria-hidden="true" />
-            于本地时间 {resetTime} 重置
+            将于 {resetDate} 重置
           </span>
         )}
       </div>
@@ -126,15 +130,14 @@ export function AiQuotaNotice({
         ? <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
         : <Gauge className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}
       <span>
-        今日还可使用 <strong className="font-semibold text-foreground">{quota.remainingRequests}</strong> / {quota.dailyRequestLimit} 个额度单位
+        本期共享 AI 额度剩余 <strong className="font-semibold text-foreground">{quota.remainingRequests}</strong> / {limit} 点（本次消耗 {effectiveCost} 点）
       </span>
-      {costUnits === 2 && <span className="font-medium text-primary">· 本次深度分析占 2 个单位</span>}
-      <span>· 仅成功结果计入额度</span>
-      {resetTime && (
+      <span>· 仅成功结果计入</span>
+      {resetDate && (
         <span className="inline-flex items-center gap-1 text-muted-foreground">
           <span aria-hidden="true">·</span>
           <Clock3 className="size-3" aria-hidden="true" />
-          于本地时间 {resetTime} 重置
+          将于 {resetDate} 重置
         </span>
       )}
       {state.status === 'loading' && <span className="text-muted-foreground">更新中</span>}
