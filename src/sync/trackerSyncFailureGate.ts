@@ -198,6 +198,24 @@ export class TrackerSyncFailureGate {
     return this.getState()
   }
 
+  /** Respects server-issued rate limiting without advancing circuit failure count. */
+  recordRateLimit(nowMs: number, retryAfterSeconds: number): TrackerSyncFailureGateState {
+    this.probeInFlight = false
+    const delayMs = Math.max(
+      1_000,
+      Math.min(
+        TRACKER_SYNC_RETRY_MAX_DELAY_MS,
+        Math.max(1, Math.ceil(retryAfterSeconds)) * 1_000,
+      ),
+    )
+    const nextAttemptAt = Math.max(this.state.nextAttemptAt ?? 0, nowMs + delayMs)
+    this.state = {
+      ...this.state,
+      nextAttemptAt,
+    }
+    return this.getState()
+  }
+
   /** Opens the breaker immediately, e.g. when device rotation is rate-limited. */
   tripCircuit(nowMs: number): TrackerSyncFailureGateState {
     this.probeInFlight = false

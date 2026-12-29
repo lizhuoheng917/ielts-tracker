@@ -559,6 +559,59 @@ describe('Tracker examDate shadow sync runtime', () => {
     })
   })
 
+  it('pauses and defers through the failure gate when pull reports rate_limited=true', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.states.set(accountA, {
+      ...createTrackerShadowSyncAccountState({
+        accountUserId: accountA,
+        deviceId: 'device-1',
+        localDataEpoch: 'local-epoch-1',
+        now,
+      }),
+      accountEpoch: 1,
+      cursor: 1,
+      remoteVersion: 1,
+      baselineEstablished: true,
+      lastSyncedExamDate: '2026-12-01',
+      hasObservedExamDate: true,
+      observedExamDate: '2026-12-01',
+      failureGate: {
+        failureCount: 1,
+        nextAttemptAt: Date.parse(now) - 1,
+        circuitOpenUntil: null,
+      },
+    })
+    const statuses: string[] = []
+    const rpc = successfulRpc({ remoteExamDate: '2026-12-01' })
+    rpc.getCapabilities = vi.fn(async () => ({ ...capabilities(), currentCursor: 2 }))
+    rpc.pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: false,
+      rate_limited: true,
+      retry_after_seconds: 30,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    const sync = runtime({
+      persistence,
+      rpc,
+      onStatusChange: (event) => { statuses.push(event.phase) },
+    })
+
+    await sync.flush('2026-12-01')
+
+    expect(rpc.pull).toHaveBeenCalledTimes(1)
+    expect(rpc.getSnapshot).toHaveBeenCalledTimes(0)
+    expect(statuses).toContain('paused')
+    expect(statuses).not.toContain('synced')
+    expect(sync.canAttemptNow()).toBe(false)
+    expect(persistence.states.get(accountA)?.failureGate.failureCount).toBe(1)
+    expect(persistence.states.get(accountA)?.failureGate.nextAttemptAt).toBeGreaterThanOrEqual(Date.parse(now) + 30_000)
+  })
+
   it('backs off through the failure gate when the snapshot_required fallback also fails', async () => {
     const persistence = new MemoryPersistence()
     persistence.states.set(accountA, {

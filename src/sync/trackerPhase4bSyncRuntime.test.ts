@@ -265,6 +265,67 @@ describe('Phase 4B runtime contract', () => {
     expect(persistence.state?.baselineEstablished).toBe(true)
   })
 
+  it('pauses and defers through the failure gate when pull reports rate_limited=true', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.state = createTrackerPhase4bSyncAccountState({
+      accountUserId,
+      deviceId: '20000000-0000-4000-8000-000000000001',
+      localDataEpoch: 'initial',
+      now: t0,
+    })
+    persistence.state.accountEpoch = 1
+    persistence.state.cursor = 1
+    persistence.state.baselineEstablished = true
+    persistence.state.failureGate = {
+      failureCount: 2,
+      nextAttemptAt: Date.parse(t1) - 1,
+      circuitOpenUntil: null,
+    }
+
+    const statuses: string[] = []
+    const pull = vi.fn(async () => ({
+      enabled: true,
+      snapshot_required: false,
+      rate_limited: true,
+      retry_after_seconds: 30,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }))
+    const getSnapshot = vi.fn(async () => { throw new Error('snapshot should not run on rate limit') })
+    const rpc: TrackerPhase4bSyncRpc = {
+      getVerifiedIdentity: async () => ({ accountUserId, accessToken: 'token' }),
+      getCapabilities: async () => capabilities(2),
+      getSnapshot,
+      applyBatch: async () => { throw new Error('apply should not run') },
+      pull,
+    }
+    const runtime = new TrackerPhase4bSyncRuntime({
+      accountUserId,
+      persistence,
+      rpc,
+      inspectBinding: () => ({ status: 'bound' }),
+      readLocalDataEpoch: () => 'initial',
+      readLocalSnapshot: () => snapshot({ studyPlans: [] }),
+      installLocalSnapshot: async ({ snapshot: installed }) => ({ status: 'unchanged', snapshot: installed }),
+      onStatusChange: (event) => { statuses.push(event.phase) },
+      now: () => new Date(t1),
+      createId: idFactory(),
+    })
+
+    await runtime.flush()
+
+    expect(pull).toHaveBeenCalledTimes(1)
+    expect(getSnapshot).toHaveBeenCalledTimes(0)
+    expect(statuses).toContain('paused')
+    expect(statuses).not.toContain('synced')
+    expect(persistence.state?.cursor).toBe(1)
+    expect(persistence.state?.failureGate.failureCount).toBe(2)
+    expect(persistence.state?.failureGate.nextAttemptAt).toBeGreaterThanOrEqual(Date.parse(t1) + 30_000)
+  })
+
   it('backs off through the failure gate when the snapshot_required fallback also fails', async () => {
     const persistence = new MemoryPersistence()
     persistence.state = createTrackerPhase4bSyncAccountState({

@@ -571,6 +571,19 @@ export class TrackerPhase4bSyncRuntime {
     this.scheduleGateRetry()
   }
 
+  private async deferRateLimitThroughGate(
+    state: TrackerPhase4bSyncAccountState,
+    retryAfterSeconds: number,
+  ): Promise<void> {
+    this.queued = false
+    this.gate.recordRateLimit(this.nowMs(), retryAfterSeconds)
+    state.failureGate = this.gate.getState()
+    state.updatedAt = this.now()
+    await this.persistence.save(state)
+    this.scheduleGateRetry()
+    this.report({ phase: 'paused', detail: '同步请求过于频繁，稍后自动重试' })
+  }
+
   private createId(): string {
     return (this.options.createId ?? createRuntimeId)()
   }
@@ -841,19 +854,27 @@ export class TrackerPhase4bSyncRuntime {
     state: TrackerPhase4bSyncAccountState,
     token: string,
     epoch: number,
-  ) {
+  ): Promise<
+    | { rateLimited: true; retryAfterSeconds: number; remote: null }
+    | { rateLimited: false; retryAfterSeconds: 0; remote: Awaited<ReturnType<TrackerPhase4bSyncRuntime['snapshot']>> | NonNullable<Awaited<ReturnType<TrackerPhase4bSyncRuntime['pull']>>['remote']> }
+  > {
     let pulled: Awaited<ReturnType<TrackerPhase4bSyncRuntime['pull']>>
     try {
       pulled = await this.pull(state, token, epoch)
     } catch (error) {
       if (!requiresSnapshotError(error)) throw error
-      return this.snapshot(state, token, epoch)
+      return { rateLimited: false, retryAfterSeconds: 0, remote: await this.snapshot(state, token, epoch) }
     }
-    if (!pulled.snapshotRequired) return pulled.remote
+    if (pulled.rateLimited) {
+      return { rateLimited: true, retryAfterSeconds: pulled.retryAfterSeconds, remote: null }
+    }
+    if (!pulled.snapshotRequired) {
+      return { rateLimited: false, retryAfterSeconds: 0, remote: pulled.remote }
+    }
     // The server asked for a snapshot via the pull payload instead of an RPC
     // error. Fall back exactly once; a snapshot failure flows through the
     // failure gate rather than re-entering this pull loop.
-    return this.snapshot(state, token, epoch)
+    return { rateLimited: false, retryAfterSeconds: 0, remote: await this.snapshot(state, token, epoch) }
   }
 
   private async rotateRetiredDevice(state: TrackerPhase4bSyncAccountState): Promise<boolean> {
@@ -925,8 +946,21 @@ export class TrackerPhase4bSyncRuntime {
       if (!result.enabled || result.accountEpoch !== epoch || result.nextCursor < cursor) {
         throw new Error('Phase 4B pull epoch or cursor mismatch.')
       }
+      if (result.rateLimited) {
+        return {
+          snapshotRequired: false as const,
+          rateLimited: true as const,
+          retryAfterSeconds: result.retryAfterSeconds ?? 0,
+          remote: null,
+        }
+      }
       if (result.snapshotRequired) {
-        return { snapshotRequired: true as const, remote: null }
+        return {
+          snapshotRequired: true as const,
+          rateLimited: false as const,
+          retryAfterSeconds: 0,
+          remote: null,
+        }
       }
       changes.push(...this.parseOwnRemote(result.changes))
       cursor = result.nextCursor
@@ -938,7 +972,12 @@ export class TrackerPhase4bSyncRuntime {
         })
         assertRemoteParentIntegrity(merged.entities)
         state.cursor = cursor
-        return { snapshotRequired: false as const, remote: merged }
+        return {
+          snapshotRequired: false as const,
+          rateLimited: false as const,
+          retryAfterSeconds: 0,
+          remote: merged,
+        }
       }
     }
     throw new Error('Phase 4B pull exceeded its bounded page limit.')
@@ -1199,8 +1238,12 @@ export class TrackerPhase4bSyncRuntime {
       })
       state.baselineEstablished = true
     } else if (!state.sealedBatch && capabilities.currentCursor > state.cursor) {
-      const remote = await this.pullOrSnapshot(state, token, capabilities.accountEpoch)
-      await this.reconcileAndInstall({ state, local, remote })
+      const pulled = await this.pullOrSnapshot(state, token, capabilities.accountEpoch)
+      if (pulled.rateLimited) {
+        await this.deferRateLimitThroughGate(state, pulled.retryAfterSeconds)
+        return 'deferred'
+      }
+      await this.reconcileAndInstall({ state, local, remote: pulled.remote })
       state.baselineEstablished = true
     } else if (!state.sealedBatch && state.observedFingerprint !== local.fingerprint) {
       const diff = diffTrackerPhase4bLocalEntities(state.baseline, local.entities, this.now())
@@ -1323,10 +1366,14 @@ export class TrackerPhase4bSyncRuntime {
     state.updatedAt = this.now()
     await this.persistence.save(state)
     this.assertActive()
-    const remote = await this.pullOrSnapshot(state, token, apply.accountEpoch)
+    const pulled = await this.pullOrSnapshot(state, token, apply.accountEpoch)
     this.assertActive()
+    if (pulled.rateLimited) {
+      await this.deferRateLimitThroughGate(state, pulled.retryAfterSeconds)
+      return 'deferred'
+    }
     const latestLocal = this.readLocal()
-    await this.reconcileAndInstall({ state, local: latestLocal, remote })
+    await this.reconcileAndInstall({ state, local: latestLocal, remote: pulled.remote })
     const rejectedSignatures = new Set(rejected.map((item) => item.signature))
     state.pendingOperations = (await Promise.all(state.pendingOperations.map(async (operation) => ({
       operation,

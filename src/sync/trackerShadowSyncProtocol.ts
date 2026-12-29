@@ -67,6 +67,8 @@ export interface TrackerSyncApplyResult {
 export interface TrackerSyncPullResult {
   enabled: boolean
   snapshotRequired?: boolean
+  rateLimited?: boolean
+  retryAfterSeconds?: number
   accountEpoch: number
   cursor: number
   nextCursor: number
@@ -292,6 +294,12 @@ export function parseTrackerSyncPullResult(value: unknown): TrackerSyncPullResul
     snapshotRequired: result.snapshot_required === undefined
       ? false
       : booleanValue(result.snapshot_required, 'pull result.snapshot_required'),
+    rateLimited: result.rate_limited === undefined
+      ? false
+      : booleanValue(result.rate_limited, 'pull result.rate_limited'),
+    retryAfterSeconds: result.retry_after_seconds === undefined
+      ? 0
+      : integer(result.retry_after_seconds, 'pull result.retry_after_seconds'),
     accountEpoch: integer(result.accountEpoch, 'pull result.accountEpoch'),
     cursor: integer(result.cursor, 'pull result.cursor'),
     nextCursor: integer(result.nextCursor, 'pull result.nextCursor'),

@@ -580,8 +580,9 @@ export class TrackerShadowSyncRuntime {
     accessToken: string,
     accountEpoch: number,
   ): Promise<
-    | { snapshotRequired: true; changed: false; examDate: null }
-    | { snapshotRequired: false; changed: boolean; examDate: string | null }
+    | { snapshotRequired: true; rateLimited: false; retryAfterSeconds: 0; changed: false; examDate: null }
+    | { snapshotRequired: false; rateLimited: true; retryAfterSeconds: number; changed: false; examDate: null }
+    | { snapshotRequired: false; rateLimited: false; retryAfterSeconds: 0; changed: boolean; examDate: string | null }
   > {
     let cursor = state.cursor
     let latestPreference: TrackerSyncPullResult['changes'][number] | null = null
@@ -594,8 +595,23 @@ export class TrackerShadowSyncRuntime {
       if (!pull.enabled || pull.accountEpoch !== accountEpoch || pull.nextCursor < cursor) {
         throw new Error('Tracker shadow pull did not match the sealed account epoch.')
       }
+      if (pull.rateLimited) {
+        return {
+          snapshotRequired: false,
+          rateLimited: true,
+          retryAfterSeconds: pull.retryAfterSeconds ?? 0,
+          changed: false,
+          examDate: null,
+        }
+      }
       if (pull.snapshotRequired) {
-        return { snapshotRequired: true, changed: false, examDate: null }
+        return {
+          snapshotRequired: true,
+          rateLimited: false,
+          retryAfterSeconds: 0,
+          changed: false,
+          examDate: null,
+        }
       }
       pull.changes.forEach((change) => {
         // The backend cursor is shared by every Tracker entity kind. This
@@ -621,6 +637,8 @@ export class TrackerShadowSyncRuntime {
         state.cursor = Math.max(state.cursor, cursor)
         return {
           snapshotRequired: false,
+          rateLimited: false,
+          retryAfterSeconds: 0,
           changed: Boolean(latestPreference),
           examDate: latestPreference ? remoteEntityExamDate(latestPreference) : null,
         }
@@ -629,15 +647,31 @@ export class TrackerShadowSyncRuntime {
     throw new Error('Tracker shadow pull exceeded its bounded page limit.')
   }
 
+  private async deferRateLimitThroughGate(
+    state: TrackerShadowSyncAccountState,
+    retryAfterSeconds: number,
+  ): Promise<void> {
+    this.queuedFlush = null
+    this.gate.recordRateLimit(this.nowMs(), retryAfterSeconds)
+    state.failureGate = this.gate.getState()
+    state.updatedAt = this.now().toISOString()
+    await this.persistence.save(state)
+    this.scheduleGateRetry()
+    this.reportStatus({ phase: 'paused', detail: '同步请求过于频繁，稍后自动重试' })
+  }
+
   private async pullExamDateOrSnapshot(
     state: TrackerShadowSyncAccountState,
     accessToken: string,
     accountEpoch: number,
-  ): Promise<{ changed: boolean; examDate: string | null }> {
+  ): Promise<{ rateLimited: true; retryAfterSeconds: number } | { rateLimited: false; changed: boolean; examDate: string | null }> {
     try {
       const pulled = await this.validatePull(state, accessToken, accountEpoch)
+      if (pulled.rateLimited) {
+        return { rateLimited: true, retryAfterSeconds: pulled.retryAfterSeconds }
+      }
       if (!pulled.snapshotRequired) {
-        return { changed: pulled.changed, examDate: pulled.examDate }
+        return { rateLimited: false, changed: pulled.changed, examDate: pulled.examDate }
       }
     } catch (error) {
       if (!requiresFullSnapshot(error)) throw error
@@ -645,7 +679,7 @@ export class TrackerShadowSyncRuntime {
     // Fall back exactly once. If the snapshot fails, the failure gate records
     // backoff instead of re-entering this pull path in a tight loop.
     const snapshot = await this.validateSnapshot(state, accessToken, accountEpoch)
-    return { changed: true, examDate: snapshotExamDate(snapshot).examDate }
+    return { rateLimited: false, changed: true, examDate: snapshotExamDate(snapshot).examDate }
   }
 
   private async rotateRetiredDevice(state: TrackerShadowSyncAccountState): Promise<boolean> {
@@ -776,6 +810,10 @@ export class TrackerShadowSyncRuntime {
           accessToken,
           capabilities.accountEpoch,
         )
+        if (remote.rateLimited) {
+          await this.deferRateLimitThroughGate(state, remote.retryAfterSeconds)
+          return 'deferred'
+        }
         if (remote.changed) {
           await this.mergeEstablishedBaseline(
             state,
@@ -812,6 +850,10 @@ export class TrackerShadowSyncRuntime {
             accessToken,
             capabilities.accountEpoch,
           )
+          if (remote.rateLimited) {
+            await this.deferRateLimitThroughGate(state, remote.retryAfterSeconds)
+            return 'deferred'
+          }
           if (remote.changed) {
             await this.mergeEstablishedBaseline(
               state,

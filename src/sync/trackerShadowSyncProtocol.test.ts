@@ -86,6 +86,34 @@ describe('Tracker shadow sync wire protocol', () => {
       .toThrow('pull result.snapshot_required must be a boolean.')
   })
 
+  it('parses rate_limited and retry_after_seconds on pull results with safe defaults', () => {
+    const base = {
+      enabled: true,
+      accountEpoch: 1,
+      cursor: 1,
+      nextCursor: 1,
+      hasMore: false,
+      changes: [],
+    }
+
+    expect(parseTrackerSyncPullResult(base)).toMatchObject({
+      rateLimited: false,
+      retryAfterSeconds: 0,
+    })
+    expect(parseTrackerSyncPullResult({
+      ...base,
+      rate_limited: true,
+      retry_after_seconds: 42,
+    })).toMatchObject({
+      rateLimited: true,
+      retryAfterSeconds: 42,
+    })
+    expect(() => parseTrackerSyncPullResult({ ...base, rate_limited: 'yes' }))
+      .toThrow('pull result.rate_limited must be a boolean.')
+    expect(() => parseTrackerSyncPullResult({ ...base, retry_after_seconds: -1 }))
+      .toThrow('pull result.retry_after_seconds must be a non-negative safe integer.')
+  })
+
   it('keeps optional selective-content availability closed until the server explicitly opens it', () => {
     const base = {
       product: 'tracker', schemaVersion: 1, protocolVersion: 1,

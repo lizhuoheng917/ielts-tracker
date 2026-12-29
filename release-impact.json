@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-27-pwa-home-screen-icons",
+  "release": "2026-12-29-phase2-dead-code-cleanup",
   "Frontend": {
     "status": "changed",
-    "reason": "Round 6 adds Tracker iPhone/Android home-screen install metadata and icons. index.html now declares apple-mobile-web-app-capable, apple-mobile-web-app-title Lexi Tracker, a manifest link and a 180x180 apple-touch-icon. public/manifest.webmanifest defines the Lexi Tracker standalone PWA with brand theme #4338ca, background #f9fafb and 192/512 maskable PNG icons. The three opaque PNGs are rasterized from the existing public/favicon.svg via the stdlib-only scripts/generate-pwa-icons.mjs using the available GraphicsMagick gm binary, with no new dependency; scripts/pwa-assets-contract.mjs and its Vitest suite verify head, manifest and 180/192/512 dimensions, while verify-production-bundle checks the built dist copies."
+    "reason": "Phase 2 removes 8 zero-reference dead source files and 3 orphan unit tests (dropdown-menu.tsx, tooltip.tsx, separator.tsx, stores/_persist.ts, ai/index.ts, trackerSyncContract.ts/.test.ts, activityConsistency.ts/.test.ts, planAssistantSession.ts/.test.ts) while retaining backup* modules required by active integration tests. Retains all Phase 0 rate-limit handling, PWA PNG fixes and CI workflow changes."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Round 6 changes no Supabase, Edge Function, origin allowlist, CORS or backend source. The Tracker repository has no backend source; static PWA metadata, manifest and icons are frontend assets only."
+    "reason": "Phase 0 in ielts-tracker consumes the existing rate_limited/retry_after_seconds contract added by lexi-ielts migration 20261224130000 and does not change backend code."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "Round 6 does not touch Lexi Control admin surfaces, admin RPCs, admin environment files or admin bundle verification."
+    "reason": "No Lexi Control admin surface is touched by this Tracker release."
   },
   "Deployment": {
     "status": "not-deployed",
-    "reason": "Code-only change; not committed, pushed or deployed. Muse handles final review and deployment. No backend, Supabase, secret, Cloudflare or .env configuration change is included in this round."
+    "reason": "Local code and verification only; no commit, push, Supabase mutation or Cloudflare deployment was executed."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Tracker release gate passed: verify:impact, typecheck, lint (0 warnings/0 errors), 92 test files with 589 tests (including the new 3-test PWA asset contract suite), production build and bundle/PWA asset contract verification."
+    "reason": "Tracker verify:release (verify:impact, typecheck, lint, vitest, production build and bundle verification) executed locally."
   }
 }
