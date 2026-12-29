@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-phase3-4-practice-timer-modularization",
+  "release": "2026-12-29-phase3-5-sync-runtime-coordination",
   "Frontend": {
     "status": "changed",
-    "reason": "Phase 3.4 modularizes src/pages/Practice.tsx (1452 -> 123 lines) into 6 modules under src/features/practice/ and src/pages/TimerPractice.tsx (1479 -> 53 lines) into 4 modules under src/features/timer/ with zero behavior change."
+    "reason": "Phase 3.5 eliminates dual-runtime pull amplification in Tracker sync: adds single-flight deduplication for pull/getSnapshot RPCs, shares the remote account cursor from Phase 4B to Shadow sync when no tracker_preferences change occurred, and consolidates trigger loops into trackerSyncTriggers.ts while preserving examDate baseline conflict handling and independent server rollout gating."
   },
   "Backend": {
     "status": "reviewed-not-needed",

@@ -831,4 +831,88 @@ describe('Phase 4B runtime contract', () => {
     })])
     expect(safe).toEqual([])
   })
+
+  it('reports observed remote cursor and whether tracker_preferences changed during pull', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.state = {
+      ...createTrackerPhase4bSyncAccountState({
+        accountUserId,
+        deviceId: '20000000-0000-4000-8000-000000000001',
+        localDataEpoch: 'initial',
+        now: t0,
+      }),
+      accountEpoch: 1,
+      cursor: 1,
+      baselineEstablished: true,
+    }
+    const observed: Array<{ accountEpoch: number; cursor: number; hasPreferenceChange: boolean }> = []
+    let pullRound = 0
+    const rpc: TrackerPhase4bSyncRpc = {
+      getVerifiedIdentity: async () => ({ accountUserId, accessToken: 'token' }),
+      getCapabilities: async () => capabilities(pullRound === 0 ? 2 : 3),
+      getSnapshot: async () => ({
+        enabled: true, accountEpoch: 1, cursor: 1, generatedAt: t0, snapshotHash: 'empty', entities: [],
+      }),
+      applyBatch: async () => {
+        throw new Error('unexpected apply')
+      },
+      pull: async () => {
+        pullRound += 1
+        if (pullRound === 1) {
+          return {
+            enabled: true,
+            accountEpoch: 1,
+            cursor: 1,
+            nextCursor: 2,
+            hasMore: false,
+            changes: [{
+              cursor: 2,
+              entityKind: 'study_plan',
+              entityId: 'plan-1',
+              version: 1,
+              payload: createTrackerPhase4bPayload('study_plan', plan()),
+              deletedAt: null,
+              updatedAt: t1,
+            }],
+          }
+        }
+        return {
+          enabled: true,
+          accountEpoch: 1,
+          cursor: 2,
+          nextCursor: 3,
+          hasMore: false,
+          changes: [{
+            cursor: 3,
+            entityKind: 'tracker_preferences',
+            entityId: 'preferences',
+            version: 1,
+            payload: { examDate: '2026-12-01' },
+            deletedAt: null,
+            updatedAt: t1,
+          }],
+        }
+      },
+    }
+    const runtime = new TrackerPhase4bSyncRuntime({
+      accountUserId,
+      persistence,
+      rpc,
+      inspectBinding: () => ({ status: 'bound' }),
+      readLocalDataEpoch: () => 'initial',
+      readLocalSnapshot: () => snapshot(),
+      installLocalSnapshot: async ({ snapshot: installed }) => ({ status: 'unchanged', snapshot: installed }),
+      onRemoteCursorObserved: (event) => observed.push(event),
+      now: () => new Date(t1),
+      createId: idFactory(),
+    })
+
+    await runtime.flush()
+    await runtime.flush()
+
+    expect(observed).toEqual([
+      { accountEpoch: 1, cursor: 2, hasPreferenceChange: false },
+      { accountEpoch: 1, cursor: 3, hasPreferenceChange: true },
+    ])
+  })
 })

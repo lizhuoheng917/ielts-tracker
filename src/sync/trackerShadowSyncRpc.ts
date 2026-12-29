@@ -105,6 +105,8 @@ async function withAbortRetry<Value>(
 const singleFlightIdentity = createSingleFlight<'current-session', TrackerShadowSyncIdentity | null>()
 const singleFlightCapabilities = createSingleFlight<string, unknown>()
 const singleFlightContentCloudStatus = createSingleFlight<string, unknown>()
+const singleFlightPull = createSingleFlight<string, unknown>()
+const singleFlightSnapshot = createSingleFlight<string, unknown>()
 
 async function invokePinnedRpcAttempt(
   functionName: string,
@@ -227,20 +229,32 @@ export const browserTrackerShadowSyncRpc: TrackerShadowSyncRpc = {
       ...(input.selectiveContentCloudV1 ? { p_selective_content_cloud_v1: true } : {}),
     },
   ),
-  pull: (accessToken, input) => invokePinnedRpc(
-    'tracker_pull_sync',
-    accessToken,
-    {
-      p_device_id: input.deviceId,
-      p_cursor: input.cursor,
-      p_limit: input.limit,
-    },
-  ),
-  getSnapshot: (accessToken, input) => invokePinnedRpc(
-    'tracker_get_sync_snapshot',
-    accessToken,
-    { p_device_id: input.deviceId },
-  ),
+  pull: (accessToken, input) => {
+    const key = [accessToken, input.deviceId, input.cursor, input.limit].join('\u0000')
+    return singleFlightPull(
+      key,
+      () => invokePinnedRpc(
+        'tracker_pull_sync',
+        accessToken,
+        {
+          p_device_id: input.deviceId,
+          p_cursor: input.cursor,
+          p_limit: input.limit,
+        },
+      ),
+    )
+  },
+  getSnapshot: (accessToken, input) => {
+    const key = [accessToken, input.deviceId].join('\u0000')
+    return singleFlightSnapshot(
+      key,
+      () => invokePinnedRpc(
+        'tracker_get_sync_snapshot',
+        accessToken,
+        { p_device_id: input.deviceId },
+      ),
+    )
+  },
   uploadPlanToCloud: (accessToken, input) => invokePinnedRpc(
     'tracker_upload_plan_to_cloud',
     accessToken,

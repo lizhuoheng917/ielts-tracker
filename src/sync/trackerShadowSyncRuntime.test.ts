@@ -944,4 +944,73 @@ describe('Tracker examDate shadow sync runtime', () => {
     expect(apply.mock.calls[1][1].operations[0].payload).toEqual({ examDate: '2027-01-15' })
     expect(persistence.states.get(accountA)?.observedExamDate).toBe('2027-01-15')
   })
+
+  it('fast-forwards the shared cursor when idle and skips redundant pull', async () => {
+    const persistence = new MemoryPersistence()
+    persistence.states.set(accountA, {
+      ...createTrackerShadowSyncAccountState({
+        accountUserId: accountA,
+        deviceId: 'device-1',
+        localDataEpoch: 'local-epoch-1',
+        now,
+      }),
+      accountEpoch: 1,
+      cursor: 2,
+      baselineEstablished: true,
+      hasObservedExamDate: true,
+      observedExamDate: '2026-12-01',
+      lastSyncedExamDate: '2026-12-01',
+    })
+    const rpc = successfulRpc({ remoteExists: true })
+    vi.mocked(rpc.getCapabilities).mockResolvedValue({
+      ...capabilities(true),
+      currentCursor: 5,
+    })
+    const sync = runtime({ persistence, rpc })
+
+    await expect(sync.advanceCursorIfIdle({ accountEpoch: 1, cursor: 5 })).resolves.toBe(true)
+    expect(persistence.states.get(accountA)?.cursor).toBe(5)
+
+    await sync.flush('2026-12-01')
+    expect(rpc.pull).not.toHaveBeenCalled()
+  })
+
+  it('refuses to advance cursor when pending operations or baseline conflict exist', async () => {
+    const persistence = new MemoryPersistence()
+    const baseState = {
+      ...createTrackerShadowSyncAccountState({
+        accountUserId: accountA,
+        deviceId: 'device-1',
+        localDataEpoch: 'local-epoch-1',
+        now,
+      }),
+      accountEpoch: 1,
+      cursor: 2,
+      baselineEstablished: true,
+    }
+    persistence.states.set(accountA, {
+      ...baseState,
+      baselineConflict: { localExamDate: '2026-12-01', remoteExamDate: '2027-01-15' },
+    })
+    const sync = runtime({ persistence, rpc: successfulRpc({ remoteExists: true }) })
+
+    await expect(sync.advanceCursorIfIdle({ accountEpoch: 1, cursor: 5 })).resolves.toBe(false)
+    expect(persistence.states.get(accountA)?.cursor).toBe(2)
+
+    persistence.states.set(accountA, {
+      ...baseState,
+      pendingOperations: [{
+        operationId: 'op-1',
+        entityKind: 'tracker_preferences',
+        entityId: 'preferences',
+        action: 'upsert',
+        baseVersion: 0,
+        localSequence: 1,
+        occurredAt: now,
+        payload: { examDate: '2026-12-01' },
+      }],
+    })
+    await expect(sync.advanceCursorIfIdle({ accountEpoch: 1, cursor: 5 })).resolves.toBe(false)
+    expect(persistence.states.get(accountA)?.cursor).toBe(2)
+  })
 })

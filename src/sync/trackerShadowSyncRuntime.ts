@@ -199,6 +199,30 @@ export class TrackerShadowSyncRuntime {
     return this.gate.check(this.nowMs()).allowed
   }
 
+  /**
+   * Fast-forwards the shared account cursor when Phase 4B observed a newer
+   * cursor with no `tracker_preferences` change, avoiding a redundant pull.
+   */
+  async advanceCursorIfIdle(event: { accountEpoch: number; cursor: number }): Promise<boolean> {
+    if (this.disposed || this.activeFlush) return false
+    if (!Number.isSafeInteger(event.accountEpoch) || !Number.isSafeInteger(event.cursor)) return false
+    return this.withMutationLock(async () => {
+      if (this.disposed || this.activeFlush) return false
+      const state = await this.persistence.load(this.accountUserId)
+      if (!state) return false
+      if (!state.baselineEstablished) return false
+      if (state.accountEpoch !== event.accountEpoch) return false
+      if (event.cursor <= state.cursor) return false
+      if (state.pendingOperations.length > 0) return false
+      if (state.sealedBatch !== null) return false
+      if (state.baselineConflict) return false
+      state.cursor = event.cursor
+      state.updatedAt = this.now().toISOString()
+      await this.persistence.save(state)
+      return true
+    })
+  }
+
   private nowMs(): number {
     return this.now().getTime()
   }

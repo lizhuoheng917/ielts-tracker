@@ -136,6 +136,11 @@ export interface TrackerPhase4bSyncRuntimeOptions {
     action: 'upsert' | 'delete'
     restoreDeleted?: true
   }) => void
+  onRemoteCursorObserved?: (event: {
+    accountEpoch: number
+    cursor: number
+    hasPreferenceChange: boolean
+  }) => void
   now?: () => Date
   createId?: () => string
   setTimer?: (task: () => void, delay: number) => ReturnType<typeof setTimeout>
@@ -926,6 +931,14 @@ export class TrackerPhase4bSyncRuntime {
     })
     assertRemoteParentIntegrity(merged.entities)
     state.cursor = result.cursor
+    const hasPreferenceChange = result.entities.some(
+      (value) => value.entityKind === PREFERENCES_KIND && value.entityId === PREFERENCES_ID,
+    )
+    this.options.onRemoteCursorObserved?.({
+      accountEpoch: epoch,
+      cursor: result.cursor,
+      hasPreferenceChange,
+    })
     return { ...merged, snapshotHash: result.snapshotHash }
   }
 
@@ -935,6 +948,7 @@ export class TrackerPhase4bSyncRuntime {
     epoch: number,
   ) {
     let cursor = state.cursor
+    let hasPreferenceChange = false
     const changes: TrackerPhase4bRemoteEntity[] = []
     for (let page = 0; page < MAX_PULL_PAGES; page += 1) {
       const result = parseTrackerSyncPullResult(await this.rpc.pull(token, {
@@ -962,6 +976,11 @@ export class TrackerPhase4bSyncRuntime {
           remote: null,
         }
       }
+      if (result.changes.some(
+        (value) => value.entityKind === PREFERENCES_KIND && value.entityId === PREFERENCES_ID,
+      )) {
+        hasPreferenceChange = true
+      }
       changes.push(...this.parseOwnRemote(result.changes))
       cursor = result.nextCursor
       if (!result.hasMore) {
@@ -972,6 +991,11 @@ export class TrackerPhase4bSyncRuntime {
         })
         assertRemoteParentIntegrity(merged.entities)
         state.cursor = cursor
+        this.options.onRemoteCursorObserved?.({
+          accountEpoch: epoch,
+          cursor,
+          hasPreferenceChange,
+        })
         return {
           snapshotRequired: false as const,
           rateLimited: false as const,

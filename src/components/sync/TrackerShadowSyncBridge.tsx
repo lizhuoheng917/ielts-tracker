@@ -9,9 +9,8 @@ import {
   type TrackerPhase4bSyncStatusEvent,
 } from '@/sync/trackerPhase4bSyncRuntime'
 import { readTrackerPhase4bStoreSnapshot } from '@/sync/trackerPhase4bStoreAdapter'
-import { installTrackerPhase4bSyncTriggers } from '@/sync/trackerPhase4bSyncTriggers'
 import { TrackerShadowSyncRuntime } from '@/sync/trackerShadowSyncRuntime'
-import { installTrackerShadowSyncTriggers } from '@/sync/trackerShadowSyncTriggers'
+import { installTrackerSyncTriggerLoop } from '@/sync/trackerSyncTriggers'
 import {
   aggregateTrackerSyncStatus,
   type TrackerSyncStreamStatus,
@@ -197,6 +196,12 @@ export function TrackerShadowSyncBridge() {
         // visible allowance without forcing another record reconciliation.
         refreshContentPolicy({ force: true, reason: 'after-save' })
       },
+      onRemoteCursorObserved: ({ accountEpoch, cursor, hasPreferenceChange }) => {
+        if (!active || hasPreferenceChange) return
+        void examDateRuntime.advanceCursorIfIdle({ accountEpoch, cursor }).catch(() => {
+          // Non-fatal optimization: examDateRuntime will simply pull on its own.
+        })
+      },
       onStatusChange: (event: TrackerPhase4bSyncStatusEvent) => {
         if (!active) return
         // Record restore decisions are intentionally not exposed through the
@@ -213,35 +218,38 @@ export function TrackerShadowSyncBridge() {
         publish()
       },
     })
-    const removeExamDateTriggers = installTrackerShadowSyncTriggers({
-      flush: (examDate) => {
-        void examDateRuntime.flush(examDate).catch((error) => {
-          reportSyncFailure('exam-date', error)
-          updateFailureStatus('exam', error)
-        })
-      },
-      canAttempt: () => examDateRuntime.canAttemptNow(),
-      // Read the persisted source so a stale background tab cannot upload an
-      // older in-memory date after another tab has installed a cloud update.
-      getExamDate: readPersistedExamDate,
-      subscribeExamDate: (listener) => useSettingsStore.subscribe((state, previous) => {
-        if (state.examDate !== previous.examDate) listener()
-      }),
-      windowTarget: window,
-      documentTarget: document,
-      isOnline: () => navigator.onLine,
-      isVisible: () => document.visibilityState === 'visible',
-      setTimer: (callback, delayMs) => window.setTimeout(callback, delayMs),
-      clearTimer: (timerId) => window.clearTimeout(timerId),
+    const flushExamDate = () => {
+      if (!active || !navigator.onLine || document.visibilityState !== 'visible') return
+      if (!examDateRuntime.canAttemptNow()) return
+      void examDateRuntime.flush(readPersistedExamDate()).catch((error) => {
+        reportSyncFailure('exam-date', error)
+        updateFailureStatus('exam', error)
+      })
+    }
+    let examDateEditTimer: number | null = null
+    const unsubscribeExamDateOnly = useSettingsStore.subscribe((state, previous) => {
+      if (state.examDate === previous.examDate) return
+      if (examDateEditTimer !== null) window.clearTimeout(examDateEditTimer)
+      examDateEditTimer = window.setTimeout(() => {
+        examDateEditTimer = null
+        flushExamDate()
+      }, 5_000)
     })
-    const removeLearningTriggers = installTrackerPhase4bSyncTriggers({
+    const removeCoordinatedTriggers = installTrackerSyncTriggerLoop({
+      // Run Phase 4B first so a learning-only pull can fast-forward examDate's
+      // shared account cursor before examDate checks capabilities.
       flush: () => {
-        void learningRuntime.flush().catch((error) => {
-          reportSyncFailure('learning-records', error)
-          updateFailureStatus('learning', error)
+        const runLearning = learningRuntime.canAttemptNow()
+          ? learningRuntime.flush().catch((error) => {
+              reportSyncFailure('learning-records', error)
+              updateFailureStatus('learning', error)
+            })
+          : Promise.resolve()
+        void runLearning.finally(() => {
+          flushExamDate()
         })
       },
-      canAttempt: () => learningRuntime.canAttemptNow(),
+      canAttempt: () => learningRuntime.canAttemptNow() || examDateRuntime.canAttemptNow(),
       subscribeChanges: (listener) => {
         const unsubscribePlan = usePlanStore.subscribe((state, previous) => {
           if (state.mutationRevision !== previous.mutationRevision) listener()
@@ -369,8 +377,9 @@ export function TrackerShadowSyncBridge() {
 
     return () => {
       active = false
-      removeExamDateTriggers()
-      removeLearningTriggers()
+      if (examDateEditTimer !== null) window.clearTimeout(examDateEditTimer)
+      unsubscribeExamDateOnly()
+      removeCoordinatedTriggers()
       examDateRuntime.dispose()
       learningRuntime.dispose()
       contentPolicyRefresh.dispose()
