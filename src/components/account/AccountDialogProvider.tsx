@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,10 +15,20 @@ import {
 } from 'lucide-react'
 
 import { clearTrackerDataAfterAccountDeletion } from '@/auth/accountDataCleanup'
-import { trackerPasswordResetRedirectUrl, type AccountSessionScope } from '@/auth/accountSecurity'
+import {
+  signOutTrackerAccountSessions,
+  trackerPasswordResetRedirectUrl,
+  type AccountSessionScope,
+} from '@/auth/accountSecurity'
 import { useAuth } from '@/auth/authContext'
-import { type UserDevice, useDevicePresence } from '@/auth/devicePresence'
+import {
+  TRACKER_DEVICE_EVICTED_MESSAGE,
+  type UserDevice,
+  useDevicePresence,
+  writeDeviceEvictedNotice,
+} from '@/auth/devicePresence'
 import { trackerLexiAccountCenterUrl } from '@/auth/lexiAccountCenter'
+import { requireSupabase } from '@/lib/supabase'
 import { AccountDialogContext } from '@/components/account/accountDialogContext'
 import { BrandMark } from '@/components/brand/brand-mark'
 import { LexiAccountMark } from '@/components/brand/lexi-account-mark'
@@ -76,13 +81,25 @@ export function LexiAccountDialog({
     signOut,
     deleteAccount,
   } = useAuth()
-  const { devices, activeDevices, loading: devicesLoading, error: devicesError, refresh: refreshDevices } = useDevicePresence(user?.id)
   const [busy, setBusy] = useState<BusyAction>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [deletionPhrase, setDeletionPhrase] = useState('')
   const [sessionSignOutConfirmation, setSessionSignOutConfirmation] = useState<SessionSignOutConfirmation>(null)
+
+  const handleDeviceEvicted = useCallback(() => {
+    setError('')
+    setMessage(TRACKER_DEVICE_EVICTED_MESSAGE)
+    writeDeviceEvictedNotice(TRACKER_DEVICE_EVICTED_MESSAGE)
+    onOpenChange(false)
+    try {
+      void signOutTrackerAccountSessions('local', requireSupabase()).catch(() => undefined)
+    } catch {
+      // Ignore if auth client is unconfigured.
+    }
+  }, [onOpenChange])
+  const { devices, activeDevices, loading: devicesLoading, error: devicesError, refresh: refreshDevices } = useDevicePresence(user?.id, { onEvicted: handleDeviceEvicted })
 
   useEffect(() => {
     if (!open) return
@@ -321,7 +338,7 @@ export function LexiAccountDialog({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-foreground">Tracker 最近活跃设备</p>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">这些是 Tracker 浏览器的近期心跳记录，不等同于全部 Lexi 登录会话。</p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">最多保留 5 台活跃设备，超出时自动下线最久未用设备；超过 14 天未活跃自动移除</p>
                     </div>
                     <Button
                       type="button"

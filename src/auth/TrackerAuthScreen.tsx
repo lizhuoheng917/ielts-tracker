@@ -34,6 +34,7 @@ import {
   hashInviteCode,
   type RegistrationAccessPolicy,
 } from '@/auth/registrationAccess'
+import { consumeDeviceEvictedNotice } from '@/auth/devicePresence'
 import { safeAuthErrorMessage } from '@/auth/authErrors'
 import { BrandMark } from '@/components/brand/brand-mark'
 import {
@@ -162,7 +163,7 @@ export function TrackerAuthScreen({
   useEffect(() => {
     setMode(trackerInitialAuthModeForHostname(effectiveHostname, initialMode))
     setError('')
-    setMessage('')
+    setMessage(consumeDeviceEvictedNotice())
     setSignupComplete(false)
   }, [effectiveHostname, initialMode])
 

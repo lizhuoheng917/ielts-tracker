@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-phase3-5-sync-runtime-coordination",
+  "release": "2026-12-29-device-lru-limit-and-14d-retention",
   "Frontend": {
     "status": "changed",
-    "reason": "Phase 3.5 eliminates dual-runtime pull amplification in Tracker sync: adds single-flight deduplication for pull/getSnapshot RPCs, shares the remote account cursor from Phase 4B to Shadow sync when no tracker_preferences change occurred, and consolidates trigger loops into trackerSyncTriggers.ts while preserving examDate baseline conflict handling and independent server rollout gating."
+    "reason": "Tracker devicePresence now registers devices via register_user_device_presence RPC (product='tracker'), handles LRU session eviction by signing out locally and surfacing an eviction notice on TrackerAuthScreen, and documents the 5-device cap and 14-day retention in LexiAccountDialog."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Phase 0 in ielts-tracker consumes the existing rate_limited/retry_after_seconds contract added by lexi-ielts migration 20261224130000 and does not change backend code."
+    "reason": "Backend migration 20261229200000_device_lru_limit_and_14d_retention.sql lives in lexi-ielts and has already been applied to Supabase."
   },
   "Admin": {
     "status": "reviewed-not-needed",

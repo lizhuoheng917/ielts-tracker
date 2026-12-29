@@ -15,6 +15,8 @@ vi.mock('@/auth/authContext', () => ({
 }))
 
 vi.mock('@/auth/devicePresence', () => ({
+  TRACKER_DEVICE_EVICTED_MESSAGE: '当前账号在 Lexi Tracker 的登录设备已超过 5 台上限，本设备因较久未使用已自动下线，请重新登录。',
+  writeDeviceEvictedNotice: vi.fn(),
   useDevicePresence: () => ({
     devices: [],
     activeDevices: [],
@@ -43,6 +45,7 @@ describe('Tracker account information architecture', () => {
     expect(html).toContain('当前产品 · Lexi Tracker')
     expect(html).toContain('Tracker 数据与同步')
     expect(html).toContain('Tracker 最近活跃设备')
+    expect(html).toContain('最多保留 5 台活跃设备，超出时自动下线最久未用设备；超过 14 天未活跃自动移除')
     expect(html).toContain('退出当前 Tracker 设备')
     expect(html).toContain('Lexi Account 安全')
     expect(html).toContain('Lexi Account 账户中心')

@@ -7,9 +7,14 @@ const HEARTBEAT_MS = 60_000
 const FOREGROUND_PRESENCE_DELAY_MS = 900
 const MINIMUM_PRESENCE_REFRESH_GAP_MS = 15_000
 export const ACTIVE_DEVICE_WINDOW_MS = 150_000
+export const MAX_DEVICES_PER_PRODUCT = 5
+export const INACTIVE_DEVICE_RETENTION_DAYS = 14
+export const DEVICE_EVICTED_NOTICE_KEY = 'lexi-tracker-device-evicted-notice-v1'
+export const TRACKER_DEVICE_EVICTED_MESSAGE = '当前账号在 Lexi Tracker 的登录设备已超过 5 台上限，本设备因较久未使用已自动下线，请重新登录。'
 
 export type UserDevice = {
   deviceId: string
+  product?: 'words' | 'tracker'
   deviceName: string
   deviceType: 'phone' | 'tablet' | 'computer' | 'other'
   browserName: string
@@ -18,6 +23,29 @@ export type UserDevice = {
   lastSeenAt: string
   current: boolean
   active: boolean
+}
+
+export type DevicePresenceRegistrationResult =
+  | { status: 'ok'; devices: UserDevice[]; evictedCount: number }
+  | { status: 'evicted'; devices: UserDevice[]; evictedCount: 0 }
+
+export function writeDeviceEvictedNotice(message: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(DEVICE_EVICTED_NOTICE_KEY, message)
+  } catch {
+    // Ignore storage failures in restricted browsing modes.
+  }
+}
+
+export function consumeDeviceEvictedNotice(): string {
+  try {
+    if (typeof sessionStorage === 'undefined') return ''
+    const value = sessionStorage.getItem(DEVICE_EVICTED_NOTICE_KEY) || ''
+    if (value) sessionStorage.removeItem(DEVICE_EVICTED_NOTICE_KEY)
+    return value
+  } catch {
+    return ''
+  }
 }
 
 type DeviceDescription = Pick<UserDevice, 'deviceName' | 'deviceType' | 'browserName' | 'osName'> & {
@@ -123,6 +151,7 @@ function deviceFromRow(row: Record<string, unknown>, currentDeviceId: string): U
   const lastSeenTime = new Date(lastSeenAt).getTime()
   return {
     deviceId: String(row.device_id || ''),
+    product: row.product === 'words' ? 'words' : 'tracker',
     deviceName: String(row.device_name || '未知设备'),
     deviceType: row.device_type === 'phone' || row.device_type === 'tablet' || row.device_type === 'computer'
       ? row.device_type
@@ -136,13 +165,37 @@ function deviceFromRow(row: Record<string, unknown>, currentDeviceId: string): U
   }
 }
 
-export function useDevicePresence(userId?: string) {
+export function parseRegisterDevicePresenceResult(
+  payload: unknown,
+  currentDeviceId: string,
+): DevicePresenceRegistrationResult {
+  const record = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  if (record.status === 'evicted') {
+    return { status: 'evicted', devices: [], evictedCount: 0 }
+  }
+  const rows = Array.isArray(record.devices) ? record.devices : []
+  const evictedCount = typeof record.evictedCount === 'number' && Number.isFinite(record.evictedCount)
+    ? Math.max(0, Math.floor(record.evictedCount))
+    : 0
+  return {
+    status: 'ok',
+    devices: rows
+      .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === 'object'))
+      .map((row) => deviceFromRow(row, currentDeviceId)),
+    evictedCount,
+  }
+}
+
+export function useDevicePresence(userId?: string, options?: { onEvicted?: () => void }) {
   const [devices, setDevices] = useState<UserDevice[]>([])
   const [loading, setLoading] = useState(Boolean(userId))
   const [error, setError] = useState('')
   const currentDeviceId = useMemo(() => getTrackerPresenceDeviceId(), [])
   const refreshInFlight = useRef<Promise<void> | null>(null)
   const lastPresenceRefreshAt = useRef(0)
+  const evictedUserIdRef = useRef<string | null>(null)
+  const onEvictedRef = useRef(options?.onEvicted)
+  onEvictedRef.current = options?.onEvicted
 
   const refresh = useCallback((touchCurrent = true) => {
     if (!userId) return Promise.resolve()
@@ -157,22 +210,35 @@ export function useDevicePresence(userId?: string) {
         const client = requireSupabase()
         if (touchCurrent) {
           const description = describeCurrentDevice()
-          const { error: upsertError } = await client.from('user_devices').upsert({
-            user_id: userId,
-            device_id: currentDeviceId,
-            device_name: description.deviceName,
-            device_type: description.deviceType,
-            browser_name: description.browserName,
-            os_name: description.osName,
-            user_agent: description.userAgent,
-            last_seen_at: new Date().toISOString(),
-          }, { onConflict: 'user_id,device_id' })
-          if (upsertError) throw upsertError
+          const { data, error: rpcError } = await client.rpc('register_user_device_presence', {
+            p_device_id: currentDeviceId,
+            p_product: 'tracker',
+            p_device_name: description.deviceName,
+            p_device_type: description.deviceType,
+            p_browser_name: description.browserName,
+            p_os_name: description.osName,
+            p_user_agent: description.userAgent,
+          })
+          if (rpcError) throw rpcError
           lastPresenceRefreshAt.current = Date.now()
+          const result = parseRegisterDevicePresenceResult(data, currentDeviceId)
+          if (result.status === 'evicted') {
+            setDevices([])
+            setError('')
+            if (evictedUserIdRef.current !== userId) {
+              evictedUserIdRef.current = userId
+              onEvictedRef.current?.()
+            }
+            return
+          }
+          setDevices(result.devices)
+          setError('')
+          return
         }
         const { data, error: selectError } = await client
           .from('user_devices')
-          .select('device_id,device_name,device_type,browser_name,os_name,first_seen_at,last_seen_at')
+          .select('device_id,product,device_name,device_type,browser_name,os_name,first_seen_at,last_seen_at')
+          .eq('product', 'tracker')
           .order('last_seen_at', { ascending: false })
         if (selectError) throw selectError
         setDevices((data || []).map((row) => deviceFromRow(row, currentDeviceId)))
@@ -194,12 +260,14 @@ export function useDevicePresence(userId?: string) {
 
   useEffect(() => {
     if (!userId) {
+      evictedUserIdRef.current = null
       setDevices([])
       setLoading(false)
       setError('')
       return
     }
 
+    evictedUserIdRef.current = null
     setLoading(true)
     void refresh(true)
     let foregroundTimer: number | undefined
