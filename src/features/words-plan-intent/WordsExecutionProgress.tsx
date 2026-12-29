@@ -2,60 +2,138 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw, Target } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { LexiWordsPlanningContextV1 } from '@/contracts/lexiCrossProduct'
 import {
   createWordsPlanningContextPreview,
   describeWordsExecutionProgress,
-  loadWordsPlanningContext,
 } from '@/features/words-planning/wordsPlanningContext'
 import { toLocalDate } from '@/lib/localDate'
+import {
+  fetchWordsExecutionProgress,
+  readCachedWordsExecutionProgress,
+  WORDS_PROGRESS_FOCUS_THROTTLE_MS,
+  wordsExecutionProgressCacheKey,
+} from './wordsExecutionProgressCache'
 import { resolveWordsPlanningTimeZone } from './wordsPlanRecommendationView'
 
 type ProgressStatus = 'idle' | 'loading' | 'ready' | 'unavailable'
+
+type ScopedContextState = {
+  key: string
+  context: LexiWordsPlanningContextV1 | null
+  status: ProgressStatus
+}
 
 interface Props {
   userId: string | null
   preview?: boolean
 }
 
+function buildInitialState(
+  cacheKey: string,
+  userId: string | null,
+  targetDate: string,
+  timeZone: string,
+  preview: boolean,
+): ScopedContextState {
+  if (preview) {
+    return {
+      key: cacheKey,
+      context: createWordsPlanningContextPreview(targetDate, timeZone),
+      status: 'ready',
+    }
+  }
+  if (!userId) {
+    return { key: cacheKey, context: null, status: 'idle' }
+  }
+  const cached = readCachedWordsExecutionProgress(userId, targetDate, timeZone)
+  if (cached) {
+    return { key: cacheKey, context: cached.context, status: 'ready' }
+  }
+  return { key: cacheKey, context: null, status: 'loading' }
+}
+
 export function WordsExecutionProgress({ userId, preview = false }: Props) {
   const targetDate = toLocalDate()
-  const [status, setStatus] = useState<ProgressStatus>('idle')
-  const [context, setContext] = useState<LexiWordsPlanningContextV1 | null>(null)
-  const requestVersion = useRef(0)
+  const timeZone = resolveWordsPlanningTimeZone()
+  const cacheKey = preview
+    ? `preview:${targetDate}:${timeZone}`
+    : userId
+      ? wordsExecutionProgressCacheKey(userId, targetDate, timeZone)
+      : `none:${targetDate}:${timeZone}`
 
-  const refresh = useCallback(async () => {
+  const [state, setState] = useState<ScopedContextState>(() =>
+    buildInitialState(cacheKey, userId, targetDate, timeZone, preview),
+  )
+  const [refreshing, setRefreshing] = useState(false)
+  const requestVersion = useRef(0)
+  const lastFocusRefreshAt = useRef(0)
+
+  const current = state.key === cacheKey
+    ? state
+    : buildInitialState(cacheKey, userId, targetDate, timeZone, preview)
+  const { context, status } = current
+
+  const refresh = useCallback(async (force: boolean) => {
     const version = requestVersion.current + 1
     requestVersion.current = version
     if (preview) {
-      setContext(createWordsPlanningContextPreview(targetDate))
-      setStatus('ready')
+      setState({
+        key: cacheKey,
+        context: createWordsPlanningContextPreview(targetDate, timeZone),
+        status: 'ready',
+      })
+      setRefreshing(false)
       return
     }
     if (!userId) {
-      setContext(null)
-      setStatus('idle')
+      setState({ key: cacheKey, context: null, status: 'idle' })
+      setRefreshing(false)
       return
     }
-    setStatus('loading')
+
+    const cached = readCachedWordsExecutionProgress(userId, targetDate, timeZone)
+    if (cached && !force) {
+      setState({ key: cacheKey, context: cached.context, status: 'ready' })
+      if (cached.isFresh) {
+        setRefreshing(false)
+        return
+      }
+      setRefreshing(true)
+    } else if (cached) {
+      setState({ key: cacheKey, context: cached.context, status: 'ready' })
+      setRefreshing(true)
+    } else {
+      setState({ key: cacheKey, context: null, status: 'loading' })
+      setRefreshing(true)
+    }
+
     try {
-      const next = await loadWordsPlanningContext(
+      const next = await fetchWordsExecutionProgress({
         userId,
         targetDate,
-        resolveWordsPlanningTimeZone(),
-      )
+        timeZone,
+        force,
+      })
       if (requestVersion.current !== version) return
-      setContext(next)
-      setStatus('ready')
+      setState({ key: cacheKey, context: next, status: 'ready' })
+      lastFocusRefreshAt.current = Date.now()
     } catch {
       if (requestVersion.current !== version) return
-      setContext(null)
-      setStatus('unavailable')
+      if (!cached) {
+        setState({ key: cacheKey, context: null, status: 'unavailable' })
+      }
+    } finally {
+      if (requestVersion.current === version) {
+        setRefreshing(false)
+      }
     }
-  }, [preview, targetDate, userId])
+  }, [cacheKey, preview, targetDate, timeZone, userId])
 
   useEffect(() => {
-    void refresh()
+    lastFocusRefreshAt.current = Date.now()
+    void refresh(false)
     return () => {
       requestVersion.current += 1
     }
@@ -63,7 +141,12 @@ export function WordsExecutionProgress({ userId, preview = false }: Props) {
 
   useEffect(() => {
     if (preview || !userId || typeof window === 'undefined') return
-    const refreshOnFocus = () => { void refresh() }
+    const refreshOnFocus = () => {
+      if (document.visibilityState === 'hidden') return
+      if (Date.now() - lastFocusRefreshAt.current < WORDS_PROGRESS_FOCUS_THROTTLE_MS) return
+      lastFocusRefreshAt.current = Date.now()
+      void refresh(true)
+    }
     window.addEventListener('focus', refreshOnFocus)
     return () => window.removeEventListener('focus', refreshOnFocus)
   }, [preview, refresh, userId])
@@ -88,10 +171,11 @@ export function WordsExecutionProgress({ userId, preview = false }: Props) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={() => { void refresh() }}
+            disabled={refreshing}
+            onClick={() => { void refresh(true) }}
             aria-label="刷新 Words 今日执行进度"
           >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
+            <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} aria-hidden="true" />
           </Button>
         )}
       </div>

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-live-update-dialog",
+  "release": "2026-12-29-tracker-nav-perf",
   "Frontend": {
     "status": "changed",
-    "reason": "Emit build-time version.json with __APP_BUILD_ID__, bypass /version.json in sw.js (lexi-tracker-shell-v2), check for updates on visibility/focus/pageshow/online/3m foreground poll, clear stale caches on reload when no waiting worker exists, and show a centered '发现新版本' modal dialog when timer is not running."
+    "reason": "Add idle two-wave route preloading (skipping offline/saveData), consolidate fragmented Vite 8/Rolldown shared chunks into shared-ui and shared-app while keeping recharts isolated, and add in-memory SWR caching with focus throttling for WordsExecutionProgress."
   },
   "Backend": {
     "status": "reviewed-not-needed",

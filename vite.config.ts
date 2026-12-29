@@ -45,6 +45,26 @@ export default defineConfig({
       "@base-ui/react/use-render",
     ],
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'shared-ui',
+              test: /[\\/](node_modules[\\/](lucide-react|date-fns|@base-ui)|src[\\/]components[\\/]ui)[\\/]/,
+              minShareCount: 2,
+            },
+            {
+              name: 'shared-app',
+              test: /[\\/]src[\\/](components|features|lib|stores|ai|sync|app|contracts)[\\/]/,
+              minShareCount: 2,
+            },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

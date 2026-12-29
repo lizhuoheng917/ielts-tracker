@@ -223,3 +223,83 @@ export function findRoute(pathname: string) {
 export function preloadRoute(route: AppRoute) {
   void route.preload().catch(() => undefined)
 }
+
+export const ROUTE_PRELOAD_PRIORITY = [
+  'today',
+  'practice',
+  'plans',
+  'words',
+  'review',
+  'exam',
+  'diary',
+  'achievements',
+  'settings',
+] as const
+
+const WAVE_ONE_ROUTE_IDS = new Set<string>(['today', 'practice', 'plans', 'words'])
+
+type NavigatorWithConnection = Navigator & {
+  connection?: { saveData?: boolean }
+}
+
+function shouldSkipIdlePreload(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return true
+  if (navigator.onLine === false) return true
+  return (navigator as NavigatorWithConnection).connection?.saveData === true
+}
+
+function scheduleIdleTask(callback: () => void, delayMs: number): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(callback, { timeout: Math.max(delayMs, 1000) })
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(id)
+      }
+    }
+  }
+  const timerId = window.setTimeout(callback, delayMs)
+  return () => window.clearTimeout(timerId)
+}
+
+export function scheduleIdleRoutePreload(
+  currentPathname: string,
+  routes: readonly AppRoute[] = appRoutes,
+): () => void {
+  if (shouldSkipIdlePreload()) return () => undefined
+
+  const orderedRoutes = ROUTE_PRELOAD_PRIORITY
+    .map((id) => routes.find((route) => route.id === id))
+    .filter((route): route is AppRoute => Boolean(route))
+    .filter((route) => !isRouteActive(currentPathname, route))
+
+  const waveOne = orderedRoutes.filter((route) => WAVE_ONE_ROUTE_IDS.has(route.id))
+  const waveTwo = orderedRoutes.filter((route) => !WAVE_ONE_ROUTE_IDS.has(route.id))
+
+  let cancelled = false
+  let cancelNext: (() => void) | null = null
+
+  const runWaveTwo = () => {
+    if (cancelled || shouldSkipIdlePreload()) return
+    for (const route of waveTwo) preloadRoute(route)
+  }
+
+  const runWaveOne = () => {
+    if (cancelled || shouldSkipIdlePreload()) return
+    for (const route of waveOne) preloadRoute(route)
+    if (waveTwo.length > 0) {
+      cancelNext = scheduleIdleTask(runWaveTwo, 1200)
+    }
+  }
+
+  cancelNext = waveOne.length > 0
+    ? scheduleIdleTask(runWaveOne, 600)
+    : waveTwo.length > 0
+      ? scheduleIdleTask(runWaveTwo, 1200)
+      : null
+
+  return () => {
+    cancelled = true
+    cancelNext?.()
+    cancelNext = null
+  }
+}

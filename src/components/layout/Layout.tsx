@@ -5,12 +5,15 @@ import { MobileNav } from './MobileNav'
 import { AiGenerationStatusNotice } from '@/components/ai/AiGenerationStatusNotice'
 import { PwaInstallCard, PwaOfflineBanner, PwaUpdateBanner } from '@/components/pwa/PwaBanners'
 import { RouteFallback } from '@/components/navigation/RouteFallback'
-import { findRoute } from '@/app/navigation'
+import { findRoute, scheduleIdleRoutePreload } from '@/app/navigation'
 
 export function Layout() {
   const { pathname } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
+  const initialPathnameRef = useRef(pathname)
   const currentRoute = findRoute(pathname)
+
+  useEffect(() => scheduleIdleRoutePreload(initialPathnameRef.current), [])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
