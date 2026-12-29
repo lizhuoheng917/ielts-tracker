@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-device-lru-limit-and-14d-retention",
+  "release": "2026-12-29-pwa-and-mobile-polish",
   "Frontend": {
     "status": "changed",
-    "reason": "Tracker devicePresence now registers devices via register_user_device_presence RPC (product='tracker'), handles LRU session eviction by signing out locally and surfacing an eviction notice on TrackerAuthScreen, and documents the 5-device cap and 14-day retention in LexiAccountDialog."
+    "reason": "Lexi Tracker PWA and mobile polish: viewport-fit=cover, dynamic theme-color sync, removed blocking Google Fonts links, manifest shortcuts, new gentle-update Service Worker and install/offline/update banners, Settings install/update controls, offline AI graceful degradation, iOS top/bottom safe-area fixes, and scrollable DialogContent."
   },
   "Backend": {
     "status": "reviewed-not-needed",

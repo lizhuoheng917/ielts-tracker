@@ -323,6 +323,33 @@ export function createLearnerAiTaskCoordinator(
           ?? Promise.resolve(copyTask(existing))
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const offlineTask: LearnerAiTask<TPurpose> = {
+          id: createId(),
+          key: options.key,
+          purpose: options.purpose,
+          scopeKey: options.scopeKey,
+          label: options.label,
+          returnPath: options.returnPath,
+          status: 'failed',
+          startedAt: now().toISOString(),
+          completedAt: now().toISOString(),
+          context: options.context,
+          failure: {
+            code: 'NETWORK_ERROR',
+            message: '当前处于离线状态，AI 功能需要联网后使用；本地练习与计时不受影响。',
+            retryable: true,
+            outcomeUnknown: false,
+          },
+          noticeDismissed: false,
+        }
+        publish({
+          ...state,
+          tasks: { ...state.tasks, [options.key]: offlineTask },
+        })
+        return Promise.resolve(copyTask(offlineTask))
+      }
+
       const controller = new AbortController()
       const task: LearnerAiTask<TPurpose> = {
         id: createId(),

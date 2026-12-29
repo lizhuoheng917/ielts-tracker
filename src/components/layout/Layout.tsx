@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { MobileNav } from './MobileNav'
 import { AiGenerationStatusNotice } from '@/components/ai/AiGenerationStatusNotice'
+import { PwaInstallCard, PwaOfflineBanner, PwaUpdateBanner } from '@/components/pwa/PwaBanners'
 import { RouteFallback } from '@/components/navigation/RouteFallback'
 import { findRoute } from '@/app/navigation'
 
@@ -23,7 +24,7 @@ export function Layout() {
   }, [currentRoute?.label, pathname])
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-[100dvh] overflow-x-clip bg-background overscroll-y-contain">
       <a
         href="#main-content"
         className="sr-only z-[100] rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -45,9 +46,11 @@ export function Layout() {
         id="main-content"
         tabIndex={-1}
         aria-label={currentRoute?.label ?? '主要内容'}
-        className="relative min-h-screen pt-16 md:ml-64 md:pt-0"
+        className="relative min-h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] md:ml-64 md:pt-0"
       >
-        <div className="mx-auto max-w-6xl p-4 pb-28 sm:p-6 sm:pb-28 md:pb-8 lg:p-8">
+        <div className="mx-auto max-w-6xl p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8 lg:p-8">
+          <PwaOfflineBanner />
+          <PwaInstallCard />
           <Suspense fallback={<RouteFallback />}>
             <div key={pathname} className="route-page">
               <Outlet />
@@ -60,6 +63,7 @@ export function Layout() {
         <MobileNav />
       </div>
 
+      <PwaUpdateBanner />
       <AiGenerationStatusNotice />
     </div>
   )

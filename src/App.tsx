@@ -26,6 +26,11 @@ function ThemeHandler() {
         isDark = window.matchMedia('(prefers-color-scheme: dark)').matches
       }
       document.documentElement.classList.toggle('dark', isDark)
+      const themeColor = isDark ? '#0d1017' : '#f9fafb'
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+        meta.removeAttribute('media')
+        meta.setAttribute('content', themeColor)
+      })
     }
 
     applyTheme()

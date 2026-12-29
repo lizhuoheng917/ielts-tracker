@@ -5,8 +5,12 @@ import {
   recoverPendingLocalMutation,
 } from '@/data/localMutationJournal'
 import { installTrackerRuntimeTelemetry } from '@/lib/runtimeTelemetry'
+import { registerTrackerServiceWorker, TRACKER_SW_URL } from '@/lib/pwaRuntime'
 
 installTrackerRuntimeTelemetry()
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  registerTrackerServiceWorker(TRACKER_SW_URL)
+}
 
 async function recoverAfterActiveWriterSettles() {
   const pending = readPendingLocalMutation()

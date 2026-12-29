@@ -78,7 +78,8 @@ export function MobileNav() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-border/80 bg-card/85 px-4 shadow-[0_1px_8px_-4px_oklch(0_0_0/0.18)] backdrop-blur-xl supports-[backdrop-filter]:bg-card/75">
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/80 bg-card/85 pt-[env(safe-area-inset-top)] shadow-[0_1px_8px_-4px_oklch(0_0_0/0.18)] backdrop-blur-xl supports-[backdrop-filter]:bg-card/75">
+        <div className="flex h-16 items-center justify-between px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <BrandMark className="size-9" />
           <div className="min-w-0">
@@ -95,6 +96,7 @@ export function MobileNav() {
           aria-label={`${currentLevel.name}，等级 ${level}`}
         >
           <span className="hidden min-[380px]:inline">{currentLevel.name} · </span>Lv.{level}
+        </div>
         </div>
       </header>
 

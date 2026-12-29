@@ -11,11 +11,13 @@ import {
   CircleHelp,
   Cloud,
   CloudOff,
+  Download,
   LoaderCircle,
   MessageCircleMore,
   Monitor,
   Moon,
   Palette,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -49,6 +51,12 @@ import { useAIPrivacyStore, type AIContextRangeDays } from '@/stores/aiPrivacySt
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useTrackerSyncStatusStore } from '@/sync/trackerSyncStatusStore'
 import { FeedbackDialog } from '@/features/support'
+import {
+  applyTrackerPwaUpdate,
+  checkForTrackerPwaUpdate,
+  triggerTrackerPwaInstall,
+  useTrackerPwaRuntime,
+} from '@/lib/pwaRuntime'
 import {
   normalizeDashboardCardOrder,
   type DashboardCardId,
@@ -524,6 +532,7 @@ export default function Settings() {
               问题反馈
             </Button>
           </section>
+          <PwaSettingsSection />
         </CardContent>
       </Card>
 
@@ -650,6 +659,89 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function PwaSettingsSection() {
+  const { isStandalone, installMode, updateAvailable } = useTrackerPwaRuntime()
+  const [checkMessage, setCheckMessage] = useState('')
+  const [checking, setChecking] = useState(false)
+
+  const handleCheckUpdate = async () => {
+    setChecking(true)
+    setCheckMessage('')
+    try {
+      const result = await checkForTrackerPwaUpdate()
+      if (result === 'updated') setCheckMessage('发现新版本，点击「立即刷新」即可更新。')
+      else if (result === 'up-to-date') setCheckMessage('当前已是最新版本。')
+      else setCheckMessage('当前环境暂不支持离线更新检查。')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <section className="mt-3 flex flex-col gap-3 rounded-xl border border-border/80 bg-background/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Download className="size-4.5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-semibold leading-5 text-foreground">应用安装与更新</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {isStandalone
+              ? '当前正在独立应用窗口中运行，支持离线打开与记录。'
+              : installMode === 'ios'
+                ? '轻点浏览器底部分享按钮，选择「添加到主屏幕」即可安装。'
+                : '可添加至主屏幕获得全屏离线体验，或手动检查离线版本更新。'}
+          </p>
+          {checkMessage ? (
+            <p className="mt-1 text-xs text-primary" role="status">{checkMessage}</p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        {installMode === 'prompt' ? (
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => {
+              void triggerTrackerPwaInstall()
+            }}
+            className="min-h-10 w-full sm:w-auto"
+          >
+            <Download aria-hidden="true" />
+            安装到桌面
+          </Button>
+        ) : null}
+        {updateAvailable ? (
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => {
+              applyTrackerPwaUpdate()
+            }}
+            className="min-h-10 w-full sm:w-auto"
+          >
+            <RefreshCw aria-hidden="true" />
+            立即刷新
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={checking}
+            onClick={() => {
+              void handleCheckUpdate()
+            }}
+            className="min-h-10 w-full sm:w-auto"
+          >
+            <RefreshCw className={cn(checking && 'animate-spin')} aria-hidden="true" />
+            检查更新
+          </Button>
+        )}
+      </div>
+    </section>
   )
 }
 
