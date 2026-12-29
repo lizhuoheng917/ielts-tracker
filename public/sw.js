@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexi-tracker-shell-v1'
+const CACHE_NAME = 'lexi-tracker-shell-v2'
 const APP_SHELL = [
   '/manifest.webmanifest',
   '/favicon.svg?v=20260801',
@@ -40,6 +40,7 @@ self.addEventListener('fetch', event => {
   if (
     request.method !== 'GET'
     || url.origin !== self.location.origin
+    || url.pathname === '/version.json'
     || url.pathname === '/api'
     || url.pathname.startsWith('/api/')
     || request.headers.has('Authorization')

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 
+declare const __APP_BUILD_ID__: string | undefined
+
 export const TRACKER_PWA_INSTALL_DISMISSED_KEY = 'lexi-tracker-pwa-install-dismissed-v1'
-export const TRACKER_SW_URL = '/sw.js?v=lexi-tracker-shell-v1'
+export const TRACKER_SW_URL = '/sw.js?v=lexi-tracker-shell-v2'
+const TRACKER_CACHE_PREFIX = 'lexi-tracker-shell-'
+const UPDATE_CHECK_MIN_INTERVAL_MS = 25_000
+const UPDATE_POLL_INTERVAL_MS = 3 * 60_000
 
 export type TrackerPwaInstallMode = 'prompt' | 'ios' | 'none'
 
@@ -12,10 +17,29 @@ interface BeforeInstallPromptEvent extends Event {
 
 export interface TrackerPwaRuntimeState {
   updateAvailable: boolean
+  updateDismissed: boolean
   isOnline: boolean
   installMode: TrackerPwaInstallMode
   installDismissed: boolean
   isStandalone: boolean
+}
+
+function getCurrentBuildId(): string {
+  try {
+    return typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__.trim() : ''
+  } catch {
+    return ''
+  }
+}
+
+export function isRemoteBuildNewer(currentBuildId: string, remotePayload: unknown): string | null {
+  const current = currentBuildId.trim()
+  if (!current || !remotePayload || typeof remotePayload !== 'object') return null
+  const remoteId = (remotePayload as { buildId?: unknown }).buildId
+  if (typeof remoteId !== 'string') return null
+  const normalizedRemote = remoteId.trim()
+  if (!normalizedRemote || normalizedRemote === current) return null
+  return normalizedRemote
 }
 
 export function isStandaloneDisplayMode(win: Pick<Window, 'matchMedia' | 'navigator'> = window): boolean {
@@ -70,12 +94,16 @@ type Listener = () => void
 
 let initialized = false
 let reloading = false
+let lastCheckAt = 0
+let detectedBuildId: string | null = null
 let registrationRef: ServiceWorkerRegistration | null = null
 let deferredPrompt: BeforeInstallPromptEvent | null = null
+let pollTimer: number | null = null
 const listeners = new Set<Listener>()
 
 let state: TrackerPwaRuntimeState = {
   updateAvailable: false,
+  updateDismissed: false,
   isOnline: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   installMode: 'none',
   installDismissed: false,
@@ -85,6 +113,19 @@ let state: TrackerPwaRuntimeState = {
 function emit(patch: Partial<TrackerPwaRuntimeState>) {
   state = { ...state, ...patch }
   listeners.forEach((listener) => listener())
+}
+
+function markUpdateDetected(newBuildId?: string | null) {
+  if (newBuildId) {
+    const isNewerBuild = newBuildId !== detectedBuildId
+    detectedBuildId = newBuildId
+    emit({
+      updateAvailable: true,
+      updateDismissed: isNewerBuild ? false : state.updateDismissed,
+    })
+    return
+  }
+  emit({ updateAvailable: true, updateDismissed: state.updateAvailable ? state.updateDismissed : false })
 }
 
 function syncInstallState() {
@@ -104,13 +145,13 @@ function syncInstallState() {
 
 function watchInstallingWorker(registration: ServiceWorkerRegistration) {
   if (registration.waiting && navigator.serviceWorker.controller) {
-    emit({ updateAvailable: true })
+    markUpdateDetected()
   }
   const installing = registration.installing
   if (!installing) return
   installing.addEventListener('statechange', () => {
     if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-      emit({ updateAvailable: true })
+      markUpdateDetected()
     }
   })
 }
@@ -120,8 +161,31 @@ export function initTrackerPwaListeners(): void {
   initialized = true
   syncInstallState()
 
-  window.addEventListener('online', () => emit({ isOnline: true }))
+  window.addEventListener('online', () => {
+    emit({ isOnline: true })
+    void checkForTrackerPwaUpdate({ force: true })
+  })
   window.addEventListener('offline', () => emit({ isOnline: false }))
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      void checkForTrackerPwaUpdate()
+    }
+  })
+  window.addEventListener('focus', () => {
+    void checkForTrackerPwaUpdate()
+  })
+  window.addEventListener('pageshow', () => {
+    void checkForTrackerPwaUpdate()
+  })
+
+  if (pollTimer === null && import.meta.env.PROD) {
+    pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+        void checkForTrackerPwaUpdate()
+      }
+    }, UPDATE_POLL_INTERVAL_MS)
+  }
 
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
@@ -160,39 +224,94 @@ export function registerTrackerServiceWorker(swUrl = TRACKER_SW_URL): void {
       registration.addEventListener('updatefound', () => {
         watchInstallingWorker(registration)
       })
+      void checkForTrackerPwaUpdate({ force: true })
     }).catch(() => undefined)
   })
 }
 
 export function applyTrackerPwaUpdate(): boolean {
+  if (typeof window === 'undefined') return false
   const waiting = registrationRef?.waiting
-  if (!waiting) {
-    emit({ updateAvailable: false })
-    return false
+  if (waiting) {
+    waiting.postMessage({ type: 'SKIP_WAITING' })
+    window.setTimeout(() => {
+      if (!reloading) {
+        reloading = true
+        window.location.reload()
+      }
+    }, 1500)
+    return true
   }
-  waiting.postMessage({ type: 'SKIP_WAITING' })
+  const reloadAfterClear = () => {
+    if (reloading) return
+    reloading = true
+    window.location.reload()
+  }
+  if ('caches' in window) {
+    void caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(TRACKER_CACHE_PREFIX)).map((key) => caches.delete(key))))
+      .finally(reloadAfterClear)
+    return true
+  }
+  reloadAfterClear()
   return true
 }
 
-export async function checkForTrackerPwaUpdate(): Promise<'updated' | 'up-to-date' | 'unavailable'> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return 'unavailable'
-  try {
-    const registration = registrationRef ?? (await navigator.serviceWorker.getRegistration()) ?? null
-    if (!registration) return 'unavailable'
-    registrationRef = registration
-    await registration.update()
-    if (registration.waiting && navigator.serviceWorker.controller) {
-      emit({ updateAvailable: true })
-      return 'updated'
-    }
-    if (registration.installing) {
-      watchInstallingWorker(registration)
-      return 'updated'
-    }
-    return 'up-to-date'
-  } catch {
-    return 'unavailable'
+export function dismissTrackerPwaUpdate(): void {
+  emit({ updateDismissed: true })
+}
+
+export async function checkForTrackerPwaUpdate(options: { force?: boolean } = {}): Promise<'updated' | 'up-to-date' | 'unavailable'> {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'unavailable'
+  if (navigator.onLine === false) return 'unavailable'
+  const now = Date.now()
+  if (!options.force && now - lastCheckAt < UPDATE_CHECK_MIN_INTERVAL_MS) {
+    return state.updateAvailable ? 'updated' : 'up-to-date'
   }
+  lastCheckAt = now
+
+  let foundUpdate = false
+  let checkedAnything = false
+
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration = registrationRef ?? (await navigator.serviceWorker.getRegistration()) ?? null
+      if (registration) {
+        checkedAnything = true
+        registrationRef = registration
+        await registration.update()
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          markUpdateDetected()
+          foundUpdate = true
+        } else if (registration.installing) {
+          watchInstallingWorker(registration)
+        }
+      }
+    } catch {
+      // Fall through to version.json check.
+    }
+  }
+
+  const currentBuildId = getCurrentBuildId()
+  if (import.meta.env.PROD && currentBuildId) {
+    try {
+      const response = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (response.ok) {
+        checkedAnything = true
+        const payload: unknown = await response.json()
+        const newerBuildId = isRemoteBuildNewer(currentBuildId, payload)
+        if (newerBuildId) {
+          markUpdateDetected(newerBuildId)
+          foundUpdate = true
+        }
+      }
+    } catch {
+      // Ignore transient network errors.
+    }
+  }
+
+  if (foundUpdate) return 'updated'
+  return checkedAnything ? 'up-to-date' : 'unavailable'
 }
 
 export async function triggerTrackerPwaInstall(): Promise<boolean> {

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-pwa-and-mobile-polish",
+  "release": "2026-12-29-live-update-dialog",
   "Frontend": {
     "status": "changed",
-    "reason": "Lexi Tracker PWA and mobile polish: viewport-fit=cover, dynamic theme-color sync, removed blocking Google Fonts links, manifest shortcuts, new gentle-update Service Worker and install/offline/update banners, Settings install/update controls, offline AI graceful degradation, iOS top/bottom safe-area fixes, and scrollable DialogContent."
+    "reason": "Emit build-time version.json with __APP_BUILD_ID__, bypass /version.json in sw.js (lexi-tracker-shell-v2), check for updates on visibility/focus/pageshow/online/3m foreground poll, clear stale caches on reload when no waiting worker exists, and show a centered '发现新版本' modal dialog when timer is not running."
   },
   "Backend": {
     "status": "reviewed-not-needed",

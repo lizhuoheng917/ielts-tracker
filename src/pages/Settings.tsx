@@ -671,8 +671,8 @@ function PwaSettingsSection() {
     setChecking(true)
     setCheckMessage('')
     try {
-      const result = await checkForTrackerPwaUpdate()
-      if (result === 'updated') setCheckMessage('发现新版本，点击「立即刷新」即可更新。')
+      const result = await checkForTrackerPwaUpdate({ force: true })
+      if (result === 'updated') setCheckMessage('发现新版本，已弹出刷新提示。')
       else if (result === 'up-to-date') setCheckMessage('当前已是最新版本。')
       else setCheckMessage('当前环境暂不支持离线更新检查。')
     } finally {

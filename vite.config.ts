@@ -4,8 +4,28 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
+const commit = (process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || 'local').slice(0, 12)
+const buildId = `${commit}-${Date.now().toString(36)}`
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'lexi-tracker-emit-version-json',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ buildId }),
+        })
+      },
+    },
+  ],
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(buildId),
+  },
   optimizeDeps: {
     // Lazy-loaded pages import Base UI subpaths. Pre-bundling them together
     // avoids a first-navigation reload and duplicate React runtime in dev.

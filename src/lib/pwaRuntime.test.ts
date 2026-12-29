@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   isIosSafariDevice,
+  isRemoteBuildNewer,
   readInstallDismissed,
   resolveInstallMode,
   TRACKER_PWA_INSTALL_DISMISSED_KEY,
@@ -11,7 +12,15 @@ import {
 
 describe('Tracker PWA runtime helpers', () => {
   it('uses the expected service worker URL', () => {
-    expect(TRACKER_SW_URL).toBe('/sw.js?v=lexi-tracker-shell-v1')
+    expect(TRACKER_SW_URL).toBe('/sw.js?v=lexi-tracker-shell-v2')
+  })
+
+  it('detects newer remote buildId accurately', () => {
+    expect(isRemoteBuildNewer('abc-1', { buildId: 'abc-1' })).toBeNull()
+    expect(isRemoteBuildNewer('abc-1', { buildId: 'def-2' })).toBe('def-2')
+    expect(isRemoteBuildNewer('', { buildId: 'def-2' })).toBeNull()
+    expect(isRemoteBuildNewer('abc-1', {})).toBeNull()
+    expect(isRemoteBuildNewer('abc-1', null)).toBeNull()
   })
 
   it('detects iOS Safari and iPadOS Safari only', () => {

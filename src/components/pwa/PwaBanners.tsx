@@ -1,10 +1,11 @@
-import { Download, RefreshCw, WifiOff, X } from 'lucide-react'
+import { Download, RefreshCw, WifiOff } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import {
   applyTrackerPwaUpdate,
   dismissTrackerPwaInstall,
+  dismissTrackerPwaUpdate,
   triggerTrackerPwaInstall,
   useTrackerPwaRuntime,
 } from '@/lib/pwaRuntime'
@@ -83,34 +84,57 @@ export function PwaInstallCard() {
 }
 
 export function PwaUpdateBanner() {
-  const { updateAvailable } = useTrackerPwaRuntime()
+  const { updateAvailable, updateDismissed } = useTrackerPwaRuntime()
   const timerStatus = useTimerStore((state) => state.status)
-  if (!updateAvailable || timerStatus === 'running') return null
+  if (!updateAvailable || updateDismissed || timerStatus === 'running') return null
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 pl-4 shadow-xl backdrop-blur-md md:bottom-6"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 p-5 backdrop-blur-[3px]"
+      role="presentation"
     >
-      <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-foreground">
-        <RefreshCw className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        <span className="truncate">有新版本可用，点击刷新即可更新</span>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => {
-            applyTrackerPwaUpdate()
-          }}
-        >
-          立即刷新
-        </Button>
-        <span className="sr-only">
-          <X className="size-4" aria-hidden="true" />
-        </span>
-      </div>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tracker-pwa-update-title"
+        className="w-full max-w-sm rounded-2xl border border-primary/25 bg-card p-5 text-card-foreground shadow-2xl"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+          >
+            <RefreshCw className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="tracker-pwa-update-title" className="text-base font-semibold leading-6 text-foreground">
+              发现新版本
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              应用已发布更新，点击刷新即可立即使用最新版本。
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={dismissTrackerPwaUpdate}
+          >
+            稍后再说
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={() => {
+              applyTrackerPwaUpdate()
+            }}
+          >
+            立即刷新
+          </Button>
+        </div>
+      </section>
     </div>
   )
 }

@@ -84,6 +84,8 @@ function dispatch(url, mode = 'cors', headers = {}) {
 
 assert.equal(dispatch('https://tracker.zhuoheng.me/api/test'), null, '/api must bypass SW')
 assert.equal(dispatch('https://tracker.zhuoheng.me/api'), null, '/api root must bypass SW')
+assert.equal(dispatch('https://tracker.zhuoheng.me/version.json?t=123456'), null, '/version.json must bypass SW')
+assert.match(swSource, /lexi-tracker-shell-v2/)
 assert.equal(dispatch('https://other.example.com/data.json'), null, 'cross-origin must bypass SW')
 assert.equal(dispatch('https://tracker.zhuoheng.me/private', 'cors', { Authorization: 'Bearer tok' }), null, 'authorized requests must bypass SW')
 assert.equal(cacheReads, 0)
