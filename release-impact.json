@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-phase3-3-plans-modularization",
+  "release": "2026-12-29-phase3-4-practice-timer-modularization",
   "Frontend": {
     "status": "changed",
-    "reason": "Phase 3.3 modularizes src/pages/Plans.tsx (1760 -> 653 lines) by extracting planConstants.ts, PlanScheduleOverview.tsx, PlanList.tsx, PlanDialogs.tsx, and PlanFormDialog.tsx under src/features/plans/ with zero behavior change."
+    "reason": "Phase 3.4 modularizes src/pages/Practice.tsx (1452 -> 123 lines) into 6 modules under src/features/practice/ and src/pages/TimerPractice.tsx (1479 -> 53 lines) into 4 modules under src/features/timer/ with zero behavior change."
   },
   "Backend": {
     "status": "reviewed-not-needed",
