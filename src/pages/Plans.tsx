@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import type { PlanExecution, StudyPlan } from '@/lib/types'
-import type { LexiCrossProductHandoffV1 } from '@/contracts/lexiCrossProduct'
 import { usePlanStore } from '@/stores/planStore'
 import { useAiArtifactStore } from '@/stores/aiArtifactStore'
 import { listAiArtifactsForAccess } from '@/ai/artifactRepository'
@@ -21,27 +20,8 @@ import { DataToolbar } from '@/components/ui/data-toolbar'
 import { Input } from '@/components/ui/input'
 import { MetricGroup } from '@/components/ui/metric-group'
 import { PageHeader } from '@/components/ui/page-header'
-import { ContentCloudLocationField } from '@/components/sync/ContentCloudLocationField'
-import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Switch } from '@/components/ui/switch'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover'
 import {
   Select,
   SelectTrigger,
@@ -51,35 +31,23 @@ import {
 } from '@/components/ui/select'
 import {
   AlertCircle,
-  ArrowUpRight,
-  CalendarDays,
   CheckCircle,
   Circle,
-  CircleHelp,
   Clock3,
   ListTodo,
-  Pause,
-  Pencil,
   Play,
   Plus,
-  Repeat2,
   RotateCcw,
   Search,
   Sparkles,
-  Trash2,
 } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { AIChatPanel } from '@/components/ai/AIChatPanel'
 import { createCurrentLearningContext } from '@/ai/runtimeContext'
 import { useAIPrivacyStore } from '@/stores/aiPrivacyStore'
 import { PLAN_CATEGORY_OPTIONS } from '@/lib/constants'
 import { DEFAULT_DATA_PAGE_SIZE, getDataPageCount, paginateItems } from '@/lib/dataView'
-import { addLocalDays, isLocalDate, toLocalDate } from '@/lib/localDate'
-import {
-  isPlanCenterCreationCategory,
-  isVocabularyPlan,
-  PLAN_CENTER_CREATION_CATEGORIES,
-} from '@/lib/planOwnership'
+import { addLocalDays, isLocalDate } from '@/lib/localDate'
+import { isVocabularyPlan } from '@/lib/planOwnership'
 import {
   filterAndSortPlans,
   indexLatestPlanExecutionsForDate,
@@ -89,89 +57,30 @@ import {
   type PlanSortOrder,
   type PlanStatusFilter,
 } from '@/lib/planView'
-import { getSubjectVisual } from '@/lib/subjectVisuals'
-import {
-  formatPlanSchedule,
-  formatPlanTimeAndDuration,
-  formatShortDate,
-  formatWeekDays,
-  getPlanFrequency,
-  getPlanScheduleFields,
-} from './Plans.presentation'
-import {
-  setTrackerContentCloudLocation,
-  trackerContentCloudMode,
-  type TrackerContentCloudMode,
-} from '@/sync/trackerContentCloudPolicy'
+import { getPlanFrequency, getPlanScheduleFields } from './Plans.presentation'
 import { createWordsHubHref } from '@/features/words-plan-intent/wordsHub'
 import { useWordsPlanReceipts } from '@/features/words-plan-intent/useWordsPlanReceipts'
 import {
-  WordsPlanReceiptBadge,
-  WordsPlanReceiptStatus,
-} from '@/features/words-plan-intent/WordsPlanReceiptStatus'
-
-const FREQUENCY_LABELS: Record<string, string> = {
-  once: '单次任务',
-  daily: '每日',
-  weekly: '每周',
-  custom: '自定义',
-}
-
-const PLAN_CATEGORY_LABELS: Record<string, string> = {
-  reading: '阅读',
-  listening: '听力',
-  writing: '写作',
-  speaking: '口语',
-  vocabulary: '词汇',
-  general: '综合',
-}
-
-const WEEKDAY_OPTIONS = [
-  { value: 1, label: '一' },
-  { value: 2, label: '二' },
-  { value: 3, label: '三' },
-  { value: 4, label: '四' },
-  { value: 5, label: '五' },
-  { value: 6, label: '六' },
-  { value: 0, label: '日' },
-]
-
-const STATUS_LABELS: Record<PlanStatusFilter, string> = {
-  all: '全部状态',
-  active: '使用中',
-  paused: '已暂停',
-}
-
-const SORT_LABELS: Record<PlanSortOrder, string> = {
-  newest: '创建时间：从新到旧',
-  oldest: '创建时间：从旧到新',
-  'title-asc': '计划名称：升序',
-  'time-asc': '完成时间：从早到晚',
-}
-
-function getCategoryLabel(category: string): string {
-  return PLAN_CATEGORY_LABELS[category] ?? category
-}
-
-function getCategoryBadgeClass(category: string): string {
-  if (category === 'vocabulary') {
-    return 'border-primary/25 bg-primary/10 text-primary'
-  }
-  return getSubjectVisual(category).badgeClass
-}
-
-type FormPlanFrequency = 'once' | 'daily' | 'weekly' | 'custom'
-
-function getTodayStr(): string {
-  return toLocalDate()
-}
+  FREQUENCY_LABELS,
+  getCategoryLabel,
+  getTodayStr,
+  SORT_LABELS,
+  STATUS_LABELS,
+} from '@/features/plans/planConstants'
+import { ScheduleOverview } from '@/features/plans/PlanScheduleOverview'
+import { PlanList } from '@/features/plans/PlanList'
+import { PlanFormDialog } from '@/features/plans/PlanFormDialog'
+import {
+  PlanAiGeneratorDialog,
+  PlanDeleteDialog,
+  PlanDetailDialog,
+} from '@/features/plans/PlanDialogs'
 
 export default function Plans() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const plans = usePlanStore((s) => s.plans)
   const executions = usePlanStore((s) => s.executions)
-  const addPlan = usePlanStore((s) => s.addPlan)
   const artifactAccess = useAiArtifactAccess()
   const scopeKey = learnerAiTaskScopeKey(artifactAccess)
   const planDraftTaskKey = scopeKey
@@ -191,22 +100,9 @@ export default function Plans() {
   const vocabularyTemplatePreview = import.meta.env.DEV
     && typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('preview') === 'vocabulary-template'
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [formTitle, setFormTitle] = useState('')
-  const [formDescription, setFormDescription] = useState('')
-  const [formCategory, setFormCategory] = useState<string>('general')
-  const [formFreq, setFormFreq] = useState<FormPlanFrequency>('once')
-  const [formWeekDays, setFormWeekDays] = useState<number[]>([])
-  const [formScheduledDate, setFormScheduledDate] = useState('')
-  const [formStartDate, setFormStartDate] = useState('')
-  const [formEndDate, setFormEndDate] = useState('')
-  const [formTime, setFormTime] = useState('')
-  const [formDuration, setFormDuration] = useState('')
-  const [formActive, setFormActive] = useState(true)
-  const [formCloudMode, setFormCloudMode] = useState<TrackerContentCloudMode>('local')
-  const [editingLegacyCustomFrequency, setEditingLegacyCustomFrequency] = useState(false)
 
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingPlan, setEditingPlan] = useState<StudyPlan | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [planDetailOpen, setPlanDetailOpen] = useState(false)
@@ -219,43 +115,7 @@ export default function Plans() {
   const [currentPage, setCurrentPage] = useState(1)
   const [planMutationError, setPlanMutationError] = useState('')
   const [mutatingPlanIds, setMutatingPlanIds] = useState<Set<string>>(new Set())
-  const [formSaving, setFormSaving] = useState(false)
   const [deleteSaving, setDeleteSaving] = useState(false)
-  const formPlanExecutionIds = useMemo(
-    () => editingId
-      ? executions.filter((execution) => execution.planId === editingId).map((execution) => execution.id)
-      : [],
-    [editingId, executions],
-  )
-  const formWeekDaysMissing = formFreq === 'weekly' && formWeekDays.length === 0
-  const formScheduleSelectionMissing = formFreq === 'custom'
-  const formScheduledDateMissing = formFreq === 'once' && !isLocalDate(formScheduledDate)
-  const formStartDateMissing =
-    (formFreq === 'daily' || formFreq === 'weekly')
-    && !isLocalDate(formStartDate)
-  const formDateRangeInvalid =
-    (formFreq === 'daily' || formFreq === 'weekly')
-    && isLocalDate(formStartDate)
-    && isLocalDate(formEndDate)
-    && formEndDate < formStartDate
-  const parsedFormDuration = formDuration.trim() === '' ? undefined : Number(formDuration)
-  const formDurationInvalid =
-    parsedFormDuration !== undefined
-    && (!Number.isInteger(parsedFormDuration) || parsedFormDuration <= 0 || parsedFormDuration > 1_440)
-  const formHasSchedulingError =
-    formScheduleSelectionMissing
-    || formScheduledDateMissing
-    || formStartDateMissing
-    || formDateRangeInvalid
-    || formWeekDaysMissing
-    || formDurationInvalid
-  const formErrorDescription = [
-    formScheduleSelectionMissing ? 'plan-form-type-error' : null,
-    formScheduledDateMissing ? 'plan-form-date-error' : null,
-    formStartDateMissing || formDateRangeInvalid ? 'plan-form-range-error' : null,
-    formWeekDaysMissing ? 'plan-form-weekdays-error' : null,
-    formDurationInvalid ? 'plan-form-duration-error' : null,
-  ].filter(Boolean).join(' ') || undefined
 
   useEffect(() => {
     if (!import.meta.env.DEV || typeof window === 'undefined') return
@@ -424,20 +284,7 @@ export default function Plans() {
   }
 
   const openAdd = () => {
-    setEditingId(null)
-    setEditingLegacyCustomFrequency(false)
-    setFormTitle('')
-    setFormDescription('')
-    setFormCategory('general')
-    setFormFreq('once')
-    setFormWeekDays([])
-    setFormScheduledDate(today)
-    setFormStartDate(today)
-    setFormEndDate('')
-    setFormTime('')
-    setFormDuration('')
-    setFormActive(true)
-    setFormCloudMode('local')
+    setEditingPlan(null)
     setFormOpen(true)
   }
 
@@ -447,66 +294,8 @@ export default function Plans() {
       navigate(createWordsHubHref(plan.id))
       return
     }
-    const planFrequency = getPlanFrequency(plan)
-    const { scheduledDate, startDate, endDate } = getPlanScheduleFields(plan)
-    setEditingId(plan.id)
-    setEditingLegacyCustomFrequency(planFrequency === 'custom')
-    setFormTitle(plan.title)
-    setFormDescription(plan.description || '')
-    setFormCategory(plan.category)
-    setFormFreq(planFrequency)
-    setFormWeekDays(plan.weekDays || [])
-    setFormScheduledDate(scheduledDate || today)
-    setFormStartDate(startDate || today)
-    setFormEndDate(endDate || '')
-    setFormTime(plan.targetTime || '')
-    setFormDuration(plan.targetDuration ? String(plan.targetDuration) : '')
-    setFormActive(plan.isActive)
-    setFormCloudMode(trackerContentCloudMode({ entityKind: 'study_plan', entityId: plan.id }))
+    setEditingPlan(plan)
     setFormOpen(true)
-  }
-
-  const handleSave = async () => {
-    if (!formTitle.trim() || formHasSchedulingError || formSaving) return
-    if (!isPlanCenterCreationCategory(formCategory)) {
-      setPlanMutationError('词汇计划请前往词汇中心创建和管理。')
-      return
-    }
-    const data = {
-      title: formTitle.trim(),
-      description: formDescription.trim() || undefined,
-      category: formCategory,
-      frequency: formFreq,
-      scheduledDate: formFreq === 'once' ? formScheduledDate : undefined,
-      startDate: formFreq === 'daily' || formFreq === 'weekly' ? formStartDate : undefined,
-      endDate: formFreq === 'daily' || formFreq === 'weekly' ? formEndDate || undefined : undefined,
-      weekDays: formFreq === 'weekly' ? formWeekDays : undefined,
-      targetTime: formTime || undefined,
-      targetDuration: parsedFormDuration,
-      isActive: formActive,
-    }
-    setFormSaving(true)
-    setPlanMutationError('')
-    try {
-      const result = editingId
-        ? await updatePlan(editingId, data)
-        : await addPlan(data)
-      if (result.status === 'applied' || result.status === 'duplicate') {
-        const targetId = result.targetId ?? editingId
-        if (targetId) {
-          setTrackerContentCloudLocation({
-            entityKind: 'study_plan',
-            entityId: targetId,
-            mode: formCloudMode,
-          })
-        }
-        setFormOpen(false)
-      } else {
-        setPlanMutationError(result.error?.message || '计划暂时无法保存，请重试。')
-      }
-    } finally {
-      setFormSaving(false)
-    }
   }
 
   const handleDelete = async () => {
@@ -541,15 +330,6 @@ export default function Plans() {
         return next
       })
     }
-  }
-
-  const toggleWeekDay = (day: number) => {
-    setFormWeekDays((previous) => {
-      const next = previous.includes(day)
-        ? previous.filter((value) => value !== day)
-        : [...previous, day]
-      return WEEKDAY_OPTIONS.map((option) => option.value).filter((value) => next.includes(value))
-    })
   }
 
   const clearFilters = () => {
@@ -829,932 +609,45 @@ export default function Plans() {
         />
       </section>
 
-      {/* 添加/编辑弹窗 */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,42rem)] md:h-[min(88dvh,52rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
-            <DialogTitle>{editingId ? '编辑计划' : '添加计划'}</DialogTitle>
-            <DialogDescription>
-              {editingId ? '调整任务的安排方式、时间与学习目标' : '先选择单次任务或重复计划，再补全安排'}
-            </DialogDescription>
-          </DialogHeader>
+      <PlanFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        editingPlan={editingPlan}
+        today={today}
+        executions={executions}
+        onMutationError={setPlanMutationError}
+        onNavigateWords={() => navigate('/words')}
+      />
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
-            <div className="space-y-5">
-              {editingLegacyCustomFrequency && (
-                <p
-                  className="rounded-lg border border-warning-border bg-warning-surface px-3 py-2 text-sm leading-5 text-warning-foreground"
-                  role="status"
-                >
-                  这是旧版“自定义”计划，尚无明确日程。请重新选择单次任务或重复计划后再保存。
-                </p>
-              )}
+      <PlanDeleteDialog
+        open={!!deleteId}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        saving={deleteSaving}
+        onConfirm={() => void handleDelete()}
+      />
 
-              <section className="space-y-2" aria-labelledby="plan-form-type-label">
-                <span id="plan-form-type-label" className="block text-sm font-medium">计划类型</span>
-                <div
-                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                  role="group"
-                  aria-labelledby="plan-form-type-label"
-                  aria-describedby={formScheduleSelectionMissing ? 'plan-form-type-error' : undefined}
-                  aria-invalid={formScheduleSelectionMissing}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setFormFreq('once')}
-                    aria-pressed={formFreq === 'once'}
-                    className={cn(
-                      'flex min-h-20 items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      formFreq === 'once'
-                        ? 'border-primary bg-primary/10 text-foreground'
-                        : 'border-border bg-background hover:bg-accent',
-                    )}
-                  >
-                    <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                      <span>
-                        <span className="block text-sm font-semibold">单次任务</span>
-                      <span className="mt-1 block text-xs leading-4 text-muted-foreground">在指定日期完成一次，完成后不再出现在后续待办中。</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormFreq((current) => current === 'weekly' ? 'weekly' : 'daily')}
-                    aria-pressed={formFreq === 'daily' || formFreq === 'weekly'}
-                    className={cn(
-                      'flex min-h-20 items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      formFreq === 'daily' || formFreq === 'weekly'
-                        ? 'border-primary bg-primary/10 text-foreground'
-                        : 'border-border bg-background hover:bg-accent',
-                    )}
-                  >
-                    <Repeat2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                      <span className="block text-sm font-semibold">重复计划</span>
-                      <span className="mt-1 block text-xs leading-4 text-muted-foreground">按每天或每周节奏，持续安排学习。</span>
-                    </span>
-                  </button>
-                </div>
-                {formScheduleSelectionMissing && (
-                  <p id="plan-form-type-error" className="text-xs text-destructive" role="alert">
-                    请先重新选择这项计划的安排方式
-                  </p>
-                )}
-              </section>
+      <PlanAiGeneratorDialog
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        aiDefaultRangeDays={aiDefaultRangeDays}
+        learningAnalysisCount={learningAnalysisCount}
+        includePriorAIArtifacts={includePriorAIArtifacts}
+        createPlanSnapshot={createPlanSnapshot}
+      />
 
-            <div className="space-y-2">
-              <Label htmlFor="plan-form-title">计划名称</Label>
-              <Input
-                id="plan-form-title"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="例如：完成一套阅读练习"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="plan-form-description">计划内容</Label>
-              <Textarea
-                id="plan-form-description"
-                value={formDescription}
-                onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="详细描述你的学习计划（可选）"
-                rows={3}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="plan-form-category">分类</Label>
-              <Select value={formCategory} onValueChange={(v) => v && setFormCategory(v)}>
-                <SelectTrigger id="plan-form-category" className="w-full">
-                  <SelectValue>
-                    {(value) => PLAN_CATEGORY_LABELS[String(value)] ?? '选择分类'}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {PLAN_CENTER_CREATION_CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>{PLAN_CATEGORY_LABELS[category]}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs leading-5 text-muted-foreground">
-                词汇计划使用专用模板，请在
-                <button
-                  type="button"
-                  className="mx-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => {
-                    setFormOpen(false)
-                    navigate('/words')
-                  }}
-                >
-                  词汇中心
-                </button>
-                创建。
-              </p>
-            </div>
-
-              {formFreq === 'once' && (
-                <section className="space-y-3 rounded-xl border border-border bg-surface-subtle p-3" aria-labelledby="plan-form-once-schedule-label">
-                  <div>
-                    <h3 id="plan-form-once-schedule-label" className="text-sm font-semibold">这一次安排</h3>
-                    <p className="mt-1 text-xs leading-4 text-muted-foreground">任务只会在该日期出现在待办中。</p>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="plan-form-scheduled-date">执行日期</Label>
-                      <Input
-                        id="plan-form-scheduled-date"
-                        type="date"
-                        value={formScheduledDate}
-                        onChange={(event) => setFormScheduledDate(event.target.value)}
-                        aria-invalid={formScheduledDateMissing}
-                        aria-describedby={formScheduledDateMissing ? 'plan-form-date-error' : undefined}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="plan-form-time">开始时间（可选）</Label>
-                      <Input
-                        id="plan-form-time"
-                        type="time"
-                        value={formTime}
-                        onChange={(event) => setFormTime(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                  {formScheduledDateMissing && (
-                    <p id="plan-form-date-error" className="text-xs text-destructive" role="alert">
-                      单次任务需要选择有效的执行日期
-                    </p>
-                  )}
-                </section>
-              )}
-
-              {(formFreq === 'daily' || formFreq === 'weekly') && (
-                <section className="space-y-3 rounded-xl border border-border bg-surface-subtle p-3" aria-labelledby="plan-form-recurring-schedule-label">
-                  <div>
-                    <h3 id="plan-form-recurring-schedule-label" className="text-sm font-semibold">重复安排</h3>
-                    <p className="mt-1 text-xs leading-4 text-muted-foreground">只保存一条计划规则，不会预先写入未来每一天的任务。</p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-form-frequency">重复节奏</Label>
-                    <Select value={formFreq} onValueChange={(value) => value && setFormFreq(value as 'daily' | 'weekly')}>
-                      <SelectTrigger id="plan-form-frequency" className="w-full">
-                        <SelectValue>{FREQUENCY_LABELS[formFreq]}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="daily">每天</SelectItem>
-                        <SelectItem value="weekly">每周指定日期</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {formFreq === 'weekly' && (
-                    <div className="space-y-2">
-                      <span id="plan-form-weekdays-label" className="block text-sm font-medium">执行星期</span>
-                      <div
-                        className="flex flex-wrap gap-1.5"
-                        role="group"
-                        aria-labelledby="plan-form-weekdays-label"
-                        aria-describedby={formWeekDaysMissing ? 'plan-form-weekdays-error' : undefined}
-                        aria-invalid={formWeekDaysMissing}
-                      >
-                        {WEEKDAY_OPTIONS.map((day) => (
-                          <button
-                            key={day.value}
-                            type="button"
-                            onClick={() => toggleWeekDay(day.value)}
-                            aria-pressed={formWeekDays.includes(day.value)}
-                            aria-label={`星期${day.label}`}
-                            className={cn(
-                              'flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition-all',
-                              formWeekDays.includes(day.value)
-                                ? 'bg-primary text-primary-foreground'
-                                : 'border bg-background hover:bg-accent',
-                            )}
-                          >
-                            {day.label}
-                          </button>
-                        ))}
-                      </div>
-                      {formWeekDaysMissing && (
-                        <p id="plan-form-weekdays-error" className="text-xs text-destructive" role="alert">
-                          每周计划至少需要选择一天
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="plan-form-start-date">开始日期</Label>
-                      <Input
-                        id="plan-form-start-date"
-                        type="date"
-                        value={formStartDate}
-                        onChange={(event) => setFormStartDate(event.target.value)}
-                        aria-invalid={formStartDateMissing || formDateRangeInvalid}
-                        aria-describedby={formStartDateMissing || formDateRangeInvalid ? 'plan-form-range-error' : undefined}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="plan-form-end-date">结束日期（可选）</Label>
-                      <Input
-                        id="plan-form-end-date"
-                        type="date"
-                        value={formEndDate}
-                        min={formStartDate || undefined}
-                        onChange={(event) => setFormEndDate(event.target.value)}
-                        aria-invalid={formDateRangeInvalid}
-                        aria-describedby={formDateRangeInvalid ? 'plan-form-range-error' : undefined}
-                      />
-                    </div>
-                  </div>
-                  {(formStartDateMissing || formDateRangeInvalid) && (
-                    <p id="plan-form-range-error" className="text-xs text-destructive" role="alert">
-                      {formStartDateMissing ? '重复计划需要选择开始日期' : '结束日期不能早于开始日期'}
-                    </p>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-form-time">开始时间（可选）</Label>
-                    <Input
-                      id="plan-form-time"
-                      type="time"
-                      value={formTime}
-                      onChange={(event) => setFormTime(event.target.value)}
-                    />
-                  </div>
-                </section>
-              )}
-
-              {formFreq !== 'custom' && (
-                <div className="space-y-2">
-                  <Label htmlFor="plan-form-duration">预计时长（可选）</Label>
-                  <div className="relative">
-                    <Input
-                      id="plan-form-duration"
-                      type="number"
-                      inputMode="numeric"
-                      min="1"
-                      max="1440"
-                      value={formDuration}
-                      onChange={(event) => setFormDuration(event.target.value)}
-                      placeholder="例如：45"
-                      className="pr-12"
-                      aria-invalid={formDurationInvalid}
-                      aria-describedby={formDurationInvalid ? 'plan-form-duration-error' : undefined}
-                    />
-                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">分钟</span>
-                  </div>
-                  {formDurationInvalid && (
-                    <p id="plan-form-duration-error" className="text-xs text-destructive" role="alert">
-                      请输入 1 到 1440 之间的整数分钟数
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-subtle px-3 py-2.5">
-                <div>
-                  <Label htmlFor="plan-form-active" className="cursor-pointer">启用此计划</Label>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {formFreq === 'once' ? '暂停后不会在安排日期出现在待办中' : '暂停后不会继续出现在每日待办中'}
-                  </p>
-                </div>
-                <Switch
-                  id="plan-form-active"
-                  checked={formActive}
-                  onCheckedChange={setFormActive}
-                  aria-label="启用此计划"
-                />
-              </div>
-
-              <ContentCloudLocationField
-                entityKind="study_plan"
-                entityId={editingId}
-                value={formCloudMode}
-                onValueChange={setFormCloudMode}
-                disabled={formSaving}
-                relatedContent={{
-                  entityKind: 'plan_execution',
-                  label: '执行记录',
-                  unit: '条',
-                  count: formPlanExecutionIds.length,
-                  entityIds: formPlanExecutionIds,
-                }}
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_18px_-18px_rgb(15_23_42_/_0.45)] sm:flex-row sm:justify-end md:px-6">
-            <Button type="button" variant="outline" onClick={() => setFormOpen(false)} className="w-full sm:w-auto">
-              取消
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={!formTitle.trim() || formHasSchedulingError || formSaving}
-              aria-describedby={formErrorDescription}
-              className="w-full sm:w-auto"
-            >
-              {formSaving ? '正在保存…' : editingId ? '保存' : '添加'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 删除确认 */}
-      <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>确认删除</DialogTitle>
-            <DialogDescription>
-              确定要删除这个学习计划吗？此操作不可撤销。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button type="button" variant="outline" onClick={() => setDeleteId(null)} className="w-full sm:w-auto">
-              取消
-            </Button>
-            <Button type="button" variant="destructive" onClick={() => void handleDelete()} disabled={deleteSaving} className="w-full sm:w-auto">
-              {deleteSaving ? '正在删除…' : '删除'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* AI 生成计划弹窗 */}
-      <Dialog open={aiOpen} onOpenChange={setAiOpen}>
-        <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(94vw,56rem)] md:h-[min(86dvh,54rem)]">
-          <DialogHeader className="shrink-0 px-4 pt-4 pb-2 pr-12 md:px-6 md:pt-5">
-            <div className="flex items-center gap-1.5">
-              <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
-                AI 生成学习计划
-              </DialogTitle>
-              <Popover>
-                <PopoverTrigger
-                  className="-my-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="查看 AI 计划生成说明"
-                >
-                  <CircleHelp className="size-4" aria-hidden="true" />
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  side="bottom"
-                  className="w-[min(20rem,calc(100vw-2rem))] gap-3 p-3"
-                >
-                  <PopoverHeader>
-                    <PopoverTitle>生成说明</PopoverTitle>
-                    <PopoverDescription className="leading-5">
-                      每次发送时读取近 {aiDefaultRangeDays} 天的最新学习快照。这里仅生成非词汇类结构化草稿；词汇计划请前往词汇中心。请核对安排、日期和目标后再逐条加入。
-                    </PopoverDescription>
-                  </PopoverHeader>
-                </PopoverContent>
-              </Popover>
-            </div>
-            <DialogDescription className="leading-5">
-              AI 只生成阅读、听力、写作、口语或综合计划；词汇计划请使用词汇中心的专用生成方式。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-6 md:pb-6">
-            <AIChatPanel
-              createSnapshot={createPlanSnapshot}
-              placeholder="让 AI 安排阅读、听力、写作或口语计划..."
-              chatContext="plans"
-              quotaActive={aiOpen}
-              suggestions={
-                learningAnalysisCount > 0 && includePriorAIArtifacts
-                  ? [
-                      '根据我的历史学习报告，分析薄弱项并生成针对性的学习计划',
-                      '帮我制定一个为期四周的听力提升计划',
-                      '根据我的基础，每天应该怎么安排学习？',
-                      '我阅读比较弱，帮我设计一个阅读专项训练',
-                      '帮我规划周末的集中练习时间',
-                    ]
-                  : [
-                      '帮我制定一个为期四周的听力提升计划',
-                      '根据我的基础，每天应该怎么安排学习？',
-                      '我阅读比较弱，帮我设计一个阅读专项训练',
-                      '我想每天早上和晚上各安排一个任务',
-                      '帮我规划周末的集中练习时间',
-                    ]
-              }
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 计划详情弹窗 */}
-      <Dialog open={planDetailOpen} onOpenChange={setPlanDetailOpen}>
-        <DialogContent className="flex max-h-[85dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
-            <DialogTitle className="flex items-center gap-2">
-              <ListTodo className="h-5 w-5 text-primary" aria-hidden="true" />
-              计划详情
-            </DialogTitle>
-          </DialogHeader>
-          {selectedPlan && (
-            <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
-              <div>
-                <h3 className="break-words text-base font-semibold">{selectedPlan.title}</h3>
-                {selectedPlan.description && (
-                  <p className="mt-1 break-words text-sm leading-6 text-muted-foreground">{selectedPlan.description}</p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="outline" className={cn('text-xs', getCategoryBadgeClass(selectedPlan.category))}>
-                  {getCategoryLabel(selectedPlan.category)}
-                </Badge>
-                <Badge variant="outline" className="text-xs">
-                  {FREQUENCY_LABELS[getPlanFrequency(selectedPlan)]}
-                </Badge>
-                {selectedPlan.targetCount && (
-                  <Badge variant="outline" className="text-xs">
-                    {selectedPlan.category === 'vocabulary' ? `${selectedPlan.targetCount} 词` : `目标 ${selectedPlan.targetCount}`}
-                  </Badge>
-                )}
-                {selectedPlan.targetTime && (
-                  <Badge variant="outline" className="border-primary/25 bg-primary/10 text-xs text-primary">
-                    {selectedPlan.targetTime}
-                  </Badge>
-                )}
-                {selectedPlan.targetDuration && (
-                  <Badge variant="outline" className="text-xs">
-                    约 {selectedPlan.targetDuration} 分钟
-                  </Badge>
-                )}
-                {getPlanFrequency(selectedPlan) === 'weekly' && selectedPlan.weekDays && (
-                  <Badge variant="outline" className="text-xs">
-                    {formatWeekDays(selectedPlan.weekDays)}
-                  </Badge>
-                )}
-              </div>
-              <div className="rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-sm">
-                <span className="text-muted-foreground">安排</span>
-                <p className="mt-1 break-words font-medium">{formatPlanSchedule(selectedPlan)}</p>
-                {(selectedPlan.targetTime || selectedPlan.targetDuration || selectedPlan.targetCount) && (
-                  <p className="mt-1 text-xs text-muted-foreground">{formatPlanTimeAndDuration(selectedPlan)}</p>
-                )}
-              </div>
-              {selectedPlan.category === 'vocabulary' && (
-                <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
-                  <WordsPlanReceiptStatus
-                    receipt={vocabularyReceipts.receipts.get(selectedPlan.id)}
-                    loading={vocabularyReceipts.loading}
-                    error={vocabularyReceipts.error}
-                    onRefresh={() => { void vocabularyReceipts.refresh() }}
-                  />
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground">词汇计划由词汇中心管理</p>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                        此计划会作为 Tracker 侧的分析参考；建议、修改与发送都在词汇中心完成，Words 仍负责最终确认。
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-3 w-full"
-                    onClick={() => {
-                      setPlanDetailOpen(false)
-                      navigate(createWordsHubHref(selectedPlan.id))
-                    }}
-                  >
-                    在词汇中心管理
-                    <ArrowUpRight className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
+      <PlanDetailDialog
+        open={planDetailOpen}
+        onOpenChange={setPlanDetailOpen}
+        plan={selectedPlan}
+        receipt={selectedPlan ? vocabularyReceipts.receipts.get(selectedPlan.id) : undefined}
+        receiptLoading={vocabularyReceipts.loading}
+        receiptError={vocabularyReceipts.error}
+        onRefreshReceipt={() => { void vocabularyReceipts.refresh() }}
+        onNavigateWordsHub={(planId) => {
+          setPlanDetailOpen(false)
+          navigate(createWordsHubHref(planId))
+        }}
+      />
     </div>
-  )
-}
-
-interface PlanListProps {
-  plans: StudyPlan[]
-  wordsReceipts: ReadonlyMap<string, LexiCrossProductHandoffV1>
-  hasAnyPlans: boolean
-  hasActiveFilters: boolean
-  onAdd: () => void
-  onClearFilters: () => void
-  onShowDetail: (plan: StudyPlan) => void
-  onToggleActive: (plan: StudyPlan) => void
-  onEdit: (plan: StudyPlan) => void
-  onDelete: (plan: StudyPlan) => void
-}
-
-interface ScheduleOverviewProps {
-  overduePlans: StudyPlan[]
-  upcomingPlans: StudyPlan[]
-  onShowDetail: (plan: StudyPlan) => void
-  onEdit: (plan: StudyPlan) => void
-}
-
-function ScheduleOverview({
-  overduePlans,
-  upcomingPlans,
-  onShowDetail,
-  onEdit,
-}: ScheduleOverviewProps) {
-  if (overduePlans.length === 0 && upcomingPlans.length === 0) return null
-
-  return (
-    <Card size="sm">
-      <CardContent className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold md:text-base">
-              <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
-              近期安排
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">仅显示需要改期或将在未来 7 天执行的单次任务</p>
-          </div>
-        </div>
-
-        {overduePlans.length > 0 && (
-          <section aria-labelledby="overdue-plan-title" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 id="overdue-plan-title" className="text-sm font-semibold text-warning-foreground">已逾期</h3>
-              <Badge variant="outline" className="border-warning-border bg-warning-surface text-xs text-warning-foreground">
-                {overduePlans.length} 项待处理
-              </Badge>
-            </div>
-            <ul className="space-y-2" aria-label="已逾期的单次任务">
-              {overduePlans.slice(0, 3).map((plan) => (
-                <ScheduleOverviewRow
-                  key={plan.id}
-                  plan={plan}
-                  tone="overdue"
-                  onShowDetail={onShowDetail}
-                  onEdit={onEdit}
-                />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {upcomingPlans.length > 0 && (
-          <section aria-labelledby="upcoming-plan-title" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 id="upcoming-plan-title" className="text-sm font-semibold">未来 7 天</h3>
-              <span className="text-xs text-muted-foreground">{upcomingPlans.length} 项单次任务</span>
-            </div>
-            <ul className="space-y-2" aria-label="未来七天的单次任务">
-              {upcomingPlans.slice(0, 4).map((plan) => (
-                <ScheduleOverviewRow
-                  key={plan.id}
-                  plan={plan}
-                  tone="upcoming"
-                  onShowDetail={onShowDetail}
-                  onEdit={onEdit}
-                />
-              ))}
-            </ul>
-          </section>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function ScheduleOverviewRow({
-  plan,
-  tone,
-  onShowDetail,
-  onEdit,
-}: {
-  plan: StudyPlan
-  tone: 'overdue' | 'upcoming'
-  onShowDetail: (plan: StudyPlan) => void
-  onEdit: (plan: StudyPlan) => void
-}) {
-  const { scheduledDate } = getPlanScheduleFields(plan)
-  return (
-    <li
-      className={cn(
-        'flex items-center gap-2.5 rounded-lg border px-3 py-2.5',
-        tone === 'overdue'
-          ? 'border-warning-border bg-warning-surface/60'
-          : 'border-border bg-surface-subtle',
-      )}
-    >
-      <CalendarDays
-        className={cn('h-4 w-4 shrink-0', tone === 'overdue' ? 'text-warning-foreground' : 'text-primary')}
-        aria-hidden="true"
-      />
-      <button
-        type="button"
-        onClick={() => onShowDetail(plan)}
-        className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`查看计划详情：${plan.title}`}
-      >
-        <span className="block truncate text-sm font-medium">{plan.title}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {formatShortDate(scheduledDate)}{plan.targetTime ? ` · ${plan.targetTime}` : ''}
-        </span>
-      </button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onEdit(plan)}
-        className="shrink-0"
-        aria-label={isVocabularyPlan(plan) ? `在词汇中心管理：${plan.title}` : `调整日期：${plan.title}`}
-      >
-        {isVocabularyPlan(plan) ? '管理' : '改期'}
-      </Button>
-    </li>
-  )
-}
-
-function PlanList({
-  plans,
-  wordsReceipts,
-  hasAnyPlans,
-  hasActiveFilters,
-  onAdd,
-  onClearFilters,
-  onShowDetail,
-  onToggleActive,
-  onEdit,
-  onDelete,
-}: PlanListProps) {
-  if (plans.length === 0) {
-    if (!hasAnyPlans) {
-      return (
-        <EmptyState
-          scene="plans"
-          title="还没有创建学习计划"
-          description="创建第一个学习计划，让每天的雅思备考更有条理"
-          action={(
-            <Button type="button" onClick={onAdd}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              添加第一个计划
-            </Button>
-          )}
-        />
-      )
-    }
-
-    return (
-      <EmptyState
-        scene="plans"
-        title="没有匹配的计划"
-        description="试试调整关键词、状态、分类或频率"
-        action={hasActiveFilters ? (
-          <Button type="button" variant="outline" onClick={onClearFilters}>
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            清空筛选
-          </Button>
-        ) : undefined}
-      />
-    )
-  }
-
-  return (
-    <Card className="py-0">
-      <div className="hidden max-h-[65vh] overflow-auto lg:block">
-        <table className="w-full min-w-[860px] table-fixed border-collapse text-sm">
-          <caption className="sr-only">学习计划列表</caption>
-          <colgroup>
-            <col />
-            <col className="w-28" />
-            <col className="w-44" />
-            <col className="w-40" />
-            <col className="w-40" />
-            <col className="w-32" />
-          </colgroup>
-          <thead className="sticky top-0 z-10 bg-card/95 text-xs text-muted-foreground shadow-[0_1px_0_0_var(--border)] backdrop-blur">
-            <tr>
-              <th scope="col" className="px-4 py-3 text-left font-medium">计划</th>
-              <th scope="col" className="px-4 py-3 text-left font-medium">分类</th>
-              <th scope="col" className="px-4 py-3 text-left font-medium">安排</th>
-              <th scope="col" className="px-4 py-3 text-left font-medium">目标与时间</th>
-              <th scope="col" className="px-4 py-3 text-left font-medium">状态</th>
-              <th scope="col" className="px-4 py-3 text-right font-medium"><span className="sr-only">操作</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {plans.map((plan) => (
-              <tr key={plan.id} className="group/row transition-colors hover:bg-accent/50">
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => onShowDetail(plan)}
-                    className="block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={`查看计划详情：${plan.title}`}
-                  >
-                    <span className={cn('block truncate font-medium', !plan.isActive && 'text-muted-foreground')}>
-                      {plan.title}
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={plan.description}>
-                      {plan.description || '暂无计划说明'}
-                    </span>
-                  </button>
-                </td>
-                <td className="px-4 py-3">
-                  <Badge variant="outline" className={cn('max-w-full text-xs', getCategoryBadgeClass(plan.category))}>
-                    <span className="truncate">{getCategoryLabel(plan.category)}</span>
-                  </Badge>
-                </td>
-                <td className="px-4 py-3">
-                  <p className="font-medium">{FREQUENCY_LABELS[getPlanFrequency(plan)]}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground" title={formatPlanSchedule(plan)}>
-                    {formatPlanSchedule(plan)}
-                  </p>
-                </td>
-                <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                  {formatPlanTimeAndDuration(plan)}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-col items-start gap-1.5">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'text-xs',
-                        plan.isActive
-                          ? 'border-success-border bg-success-surface text-success'
-                          : 'border-border bg-surface-subtle text-muted-foreground',
-                      )}
-                    >
-                      {plan.isActive ? '使用中' : '已暂停'}
-                    </Badge>
-                    {isVocabularyPlan(plan) && (
-                      <WordsPlanReceiptBadge receipt={wordsReceipts.get(plan.id)} />
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2 text-right">
-                  <div className="flex justify-end gap-0.5">
-                    {isVocabularyPlan(plan) ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => onEdit(plan)}
-                        className="h-8 w-8 text-primary"
-                        aria-label={`在词汇中心管理：${plan.title}`}
-                      >
-                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => onToggleActive(plan)}
-                          className={cn('h-8 w-8', plan.isActive ? 'text-warning' : 'text-success')}
-                          aria-label={plan.isActive ? `暂停计划：${plan.title}` : `启用计划：${plan.title}`}
-                        >
-                          {plan.isActive ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => onEdit(plan)}
-                          className="h-8 w-8"
-                          aria-label={`编辑计划：${plan.title}`}
-                        >
-                          <Pencil className="size-3.5" aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => onDelete(plan)}
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          aria-label={`删除计划：${plan.title}`}
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="divide-y divide-border lg:hidden" aria-label="学习计划列表">
-        {plans.map((plan) => (
-          <li key={plan.id} className="px-3 py-3 transition-colors hover:bg-accent/50 sm:px-4">
-            <article className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => onShowDetail(plan)}
-                  className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label={`查看计划详情：${plan.title}`}
-                >
-                  <span className={cn('block text-sm font-semibold', !plan.isActive && 'text-muted-foreground')}>
-                    {plan.title}
-                  </span>
-                  {plan.description && (
-                    <span className="mt-1 block line-clamp-2 text-sm leading-5 text-muted-foreground">
-                      {plan.description}
-                    </span>
-                  )}
-                </button>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'shrink-0 text-xs',
-                    plan.isActive
-                      ? 'border-success-border bg-success-surface text-success'
-                      : 'border-border bg-surface-subtle text-muted-foreground',
-                  )}
-                >
-                  {plan.isActive ? '使用中' : '已暂停'}
-                </Badge>
-              </div>
-
-              {isVocabularyPlan(plan) && wordsReceipts.has(plan.id) && (
-                <WordsPlanReceiptBadge receipt={wordsReceipts.get(plan.id)} />
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline" className={cn('text-xs', getCategoryBadgeClass(plan.category))}>
-                  {getCategoryLabel(plan.category)}
-                </Badge>
-                <span>{FREQUENCY_LABELS[getPlanFrequency(plan)]}</span>
-                <span>{formatPlanSchedule(plan)}</span>
-                {plan.targetCount && (
-                  <span>{plan.category === 'vocabulary' ? `${plan.targetCount} 词` : `目标 ${plan.targetCount}`}</span>
-                )}
-                {plan.targetTime && (
-                  <span className="inline-flex items-center gap-1 font-medium tabular-nums text-primary">
-                    <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {plan.targetTime}
-                  </span>
-                )}
-                {plan.targetDuration && <span>约 {plan.targetDuration} 分钟</span>}
-              </div>
-
-              <div className="flex flex-wrap justify-end gap-1 border-t border-border/60 pt-2">
-                {isVocabularyPlan(plan) ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onEdit(plan)}
-                    className="w-full text-primary sm:w-auto"
-                    aria-label={`在词汇中心管理：${plan.title}`}
-                  >
-                    在词汇中心管理
-                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onToggleActive(plan)}
-                      className={plan.isActive ? 'text-warning' : 'text-success'}
-                      aria-label={plan.isActive ? `暂停计划：${plan.title}` : `启用计划：${plan.title}`}
-                    >
-                      {plan.isActive ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
-                      {plan.isActive ? '暂停' : '启用'}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEdit(plan)}
-                      aria-label={`编辑计划：${plan.title}`}
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" />编辑
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDelete(plan)}
-                      className="text-destructive hover:text-destructive"
-                      aria-label={`删除计划：${plan.title}`}
-                    >
-                      <Trash2 className="size-3.5" aria-hidden="true" />删除
-                    </Button>
-                  </>
-                )}
-              </div>
-            </article>
-          </li>
-        ))}
-      </ul>
-    </Card>
   )
 }

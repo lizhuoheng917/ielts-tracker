@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-phase2-dead-code-cleanup",
+  "release": "2026-12-29-phase3-3-plans-modularization",
   "Frontend": {
     "status": "changed",
-    "reason": "Phase 2 removes 8 zero-reference dead source files and 3 orphan unit tests (dropdown-menu.tsx, tooltip.tsx, separator.tsx, stores/_persist.ts, ai/index.ts, trackerSyncContract.ts/.test.ts, activityConsistency.ts/.test.ts, planAssistantSession.ts/.test.ts) while retaining backup* modules required by active integration tests. Retains all Phase 0 rate-limit handling, PWA PNG fixes and CI workflow changes."
+    "reason": "Phase 3.3 modularizes src/pages/Plans.tsx (1760 -> 653 lines) by extracting planConstants.ts, PlanScheduleOverview.tsx, PlanList.tsx, PlanDialogs.tsx, and PlanFormDialog.tsx under src/features/plans/ with zero behavior change."
   },
   "Backend": {
     "status": "reviewed-not-needed",
