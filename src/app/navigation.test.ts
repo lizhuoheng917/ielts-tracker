@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { appRoutes, scheduleIdleRoutePreload, type AppRoute } from './navigation'
+import {
+  appRoutes,
+  getPageTitle,
+  isRouteActive,
+  scheduleIdleRoutePreload,
+  type AppRoute,
+} from './navigation'
 
 function createMockRoutes() {
   const order: string[] = []
@@ -111,5 +117,16 @@ describe('scheduleIdleRoutePreload', () => {
       'achievements',
       'settings',
     ])
+  })
+})
+
+describe('writing feedback nested route', () => {
+  it('keeps the exam route active and resolves the nested page title', () => {
+    const examRoute = appRoutes.find((route) => route.id === 'exam')
+    expect(examRoute).toBeDefined()
+    expect(isRouteActive('/exam/writing', examRoute!)).toBe(true)
+    expect(getPageTitle('/exam/writing')).toBe('AI 写作批改')
+    expect(getPageTitle('/exam/writing/')).toBe('AI 写作批改')
+    expect(getPageTitle('/exam')).toBe('模考记录')
   })
 })

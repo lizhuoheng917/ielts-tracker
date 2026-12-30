@@ -5,26 +5,26 @@ import { MobileNav } from './MobileNav'
 import { AiGenerationStatusNotice } from '@/components/ai/AiGenerationStatusNotice'
 import { PwaInstallCard, PwaOfflineBanner, PwaUpdateBanner } from '@/components/pwa/PwaBanners'
 import { RouteFallback } from '@/components/navigation/RouteFallback'
-import { findRoute, scheduleIdleRoutePreload } from '@/app/navigation'
+import { getPageTitle, scheduleIdleRoutePreload } from '@/app/navigation'
 
 export function Layout() {
   const { pathname } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const initialPathnameRef = useRef(pathname)
-  const currentRoute = findRoute(pathname)
+  const pageTitle = getPageTitle(pathname)
 
   useEffect(() => scheduleIdleRoutePreload(initialPathnameRef.current), [])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-    document.title = `${currentRoute?.label ?? '页面未找到'} · Lexi Tracker`
+    document.title = `${pageTitle} · Lexi Tracker`
 
     const focusFrame = window.requestAnimationFrame(() => {
       mainRef.current?.focus({ preventScroll: true })
     })
 
     return () => window.cancelAnimationFrame(focusFrame)
-  }, [currentRoute?.label, pathname])
+  }, [pageTitle, pathname])
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-background overscroll-y-contain">
@@ -48,7 +48,7 @@ export function Layout() {
         ref={mainRef}
         id="main-content"
         tabIndex={-1}
-        aria-label={currentRoute?.label ?? '主要内容'}
+        aria-label={pageTitle}
         className="relative min-h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] md:ml-64 md:pt-0"
       >
         <div className="mx-auto max-w-6xl p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8 lg:p-8">

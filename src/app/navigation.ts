@@ -220,6 +220,17 @@ export function findRoute(pathname: string) {
   return appRoutes.find((route) => isRouteActive(pathname, route))
 }
 
+export const WritingFeedbackPage = lazy(
+  cachePageLoader(() => import('@/pages/WritingFeedback')),
+)
+
+export function getPageTitle(pathname: string): string {
+  if (pathname === '/exam/writing' || pathname === '/exam/writing/') {
+    return 'AI 写作批改'
+  }
+  return findRoute(pathname)?.label ?? '页面未找到'
+}
+
 export function preloadRoute(route: AppRoute) {
   void route.preload().catch(() => undefined)
 }

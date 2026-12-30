@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import {
   ChevronDown,
@@ -10,6 +11,7 @@ import {
   Search,
   Sparkles,
   TrashIcon,
+  X,
 } from 'lucide-react'
 import type { PracticeRecord, PracticeType } from '@/lib/types'
 import { usePracticeStore } from '@/stores/practiceStore'
@@ -20,18 +22,11 @@ import {
   type WritingFeedbackArtifactV2,
 } from '@/ai/artifactRepository'
 import { useAiArtifactAccess } from '@/ai/useAiArtifactAccess'
-import {
-  learnerAiTaskCoordinator,
-  learnerAiTaskKey,
-  learnerAiTaskScopeKey,
-  useLearnerAiTaskState,
-} from '@/ai/learnerAiTaskCoordinator'
 import { DEFAULT_DATA_PAGE_SIZE, getDataPageCount, paginateItems } from '@/lib/dataView'
 import {
   filterAndSortPracticeRecords,
   type PracticeRecordSortOrder,
 } from '@/lib/practiceRecordView'
-import { WritingCorrection, type WritingWorkspaceState } from '@/components/ai/WritingCorrection'
 import { WritingFeedbackContent } from '@/components/ai/StructuredAIContent'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -65,6 +60,7 @@ import {
 
 // ===== Tab 内容 =====
 export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => void }) {
+  const navigate = useNavigate()
   const allRecords = usePracticeStore((s) => s.records)
   const [editingRecord, setEditingRecord] = useState<PracticeRecord | null>(null)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -72,12 +68,6 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const deletingRef = useRef(false)
-  const [aiOpen, setAiOpen] = useState(false)
-  const [writingCloseConfirmOpen, setWritingCloseConfirmOpen] = useState(false)
-  const [writingWorkspaceState, setWritingWorkspaceState] = useState<WritingWorkspaceState>({
-    generating: false,
-    hasUnsavedResult: false,
-  })
   const [reportsExpanded, setReportsExpanded] = useState(true)
   const [selectedWritingReportId, setSelectedWritingReportId] = useState<string | null>(null)
   const [pendingWritingDeleteId, setPendingWritingDeleteId] = useState<string | null>(null)
@@ -92,11 +82,6 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
   const writingReports = useWritingReportStore((s) => s.reports)
   const deleteWritingReport = useWritingReportStore((s) => s.deleteReport)
   const artifactAccess = useAiArtifactAccess()
-  const scopeKey = learnerAiTaskScopeKey(artifactAccess)
-  const writingTaskKey = scopeKey
-    ? learnerAiTaskKey('writing_feedback', scopeKey, 'practice-writing')
-    : null
-  const { openRequestedTaskKey } = useLearnerAiTaskState()
   const aiArtifacts = useAiArtifactStore((state) => state.artifacts)
   const deleteAiArtifact = useAiArtifactStore((state) => state.deleteArtifact)
   const writingArtifacts = useMemo(
@@ -154,12 +139,6 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
     }
   }, [pendingWritingDelete, pendingWritingDeleteId, selectedWritingReport, selectedWritingReportId])
 
-  useEffect(() => {
-    if (type !== 'writing' || !writingTaskKey || openRequestedTaskKey !== writingTaskKey) return
-    setAiOpen(true)
-    learnerAiTaskCoordinator.consumeOpenRequest(writingTaskKey)
-  }, [openRequestedTaskKey, type, writingTaskKey])
-
   const clearFilters = () => {
     setSearchQuery('')
     setDateFrom('')
@@ -205,7 +184,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
         <Card interactive className="py-0">
           <button
             type="button"
-            onClick={() => setAiOpen(true)}
+            onClick={() => navigate('/exam/writing')}
             aria-label="打开 AI 写作批改"
             className="flex min-h-[64px] w-full items-center justify-between gap-3 px-3 text-left md:px-4"
           >
@@ -349,67 +328,6 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
         pending={isDeleting}
       />
 
-      {/* AI 写作批改弹窗 */}
-      {type === 'writing' && (
-        <Dialog
-          open={aiOpen}
-          onOpenChange={(open) => {
-            if (open) {
-              setAiOpen(true)
-              return
-            }
-            if (writingWorkspaceState.hasUnsavedResult) {
-              setWritingCloseConfirmOpen(true)
-              return
-            }
-            setAiOpen(false)
-            setWritingWorkspaceState({ generating: false, hasUnsavedResult: false })
-          }}
-        >
-          <DialogContent className="!inset-0 !top-0 !left-0 !h-dvh !max-h-none !max-w-none !translate-x-0 !translate-y-0 !rounded-none grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 sm:!top-1/2 sm:!left-1/2 sm:!h-[min(94dvh,60rem)] sm:!max-h-[94dvh] sm:!w-[min(94vw,72rem)] sm:!max-w-none sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!rounded-xl">
-            <DialogHeader className="shrink-0 border-b bg-background/95 px-4 pb-3.5 pt-4 backdrop-blur sm:px-6 sm:pt-5">
-              <DialogTitle className="flex items-center gap-2 pr-10 text-lg">
-                <Sparkles className="h-5 w-5 text-amber-500" />
-                IELTS 写作反馈
-              </DialogTitle>
-              <DialogDescription className="pr-8 text-sm leading-6">提供题目信息与作文；深度分析会逐项核对具体题目要求。</DialogDescription>
-            </DialogHeader>
-            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-0 pt-4 sm:px-6 sm:pt-5">
-              <WritingCorrection
-                onWorkspaceStateChange={setWritingWorkspaceState}
-                quotaActive={aiOpen}
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      <Dialog open={writingCloseConfirmOpen} onOpenChange={setWritingCloseConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>放弃未保存的写作报告？</DialogTitle>
-            <DialogDescription>
-              这份 AI 反馈还没有保存。关闭后反馈会丢失，但题目和作文草稿仍会保留。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setWritingCloseConfirmOpen(false)}>继续查看</Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                setWritingCloseConfirmOpen(false)
-                if (writingTaskKey) learnerAiTaskCoordinator.clearTerminalTask(writingTaskKey)
-                setAiOpen(false)
-                setWritingWorkspaceState({ generating: false, hasUnsavedResult: false })
-              }}
-            >
-              放弃并关闭
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* AI 写作报告：V2 使用账号隔离的统一内容仓库；旧报告只读保留。 */}
       {type === 'writing' && (writingArtifacts.length > 0 || writingReports.length > 0) && (
         <Card size="sm" className="mt-3">
@@ -488,14 +406,29 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
       )}
 
       <Dialog open={selectedWritingReport !== null} onOpenChange={(open) => { if (!open) setSelectedWritingReportId(null) }}>
-        <DialogContent className="!inset-0 !top-0 !left-0 !h-dvh !max-h-none !max-w-none !translate-x-0 !translate-y-0 !rounded-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 p-0 sm:!top-1/2 sm:!left-1/2 sm:!h-[min(94dvh,60rem)] sm:!max-h-[94dvh] sm:!w-[min(94vw,72rem)] sm:!max-w-none sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!rounded-xl">
+        <DialogContent
+          showCloseButton={false}
+          className="!inset-0 !top-0 !left-0 !h-dvh !max-h-none !max-w-none !translate-x-0 !translate-y-0 !rounded-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 p-0 sm:!top-1/2 sm:!left-1/2 sm:!h-[min(94dvh,60rem)] sm:!max-h-[94dvh] sm:!w-[min(94vw,72rem)] sm:!max-w-none sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!rounded-xl"
+        >
           {selectedWritingReport && (
             <>
-              <DialogHeader className="shrink-0 border-b bg-background/95 px-4 pb-3 pt-4 backdrop-blur sm:px-6 sm:pt-5">
-                <DialogTitle className="pr-8">{selectedWritingReport.title}</DialogTitle>
-                <DialogDescription>
-                  英文 {selectedWritingReport.content.submission.wordCount} 词 · {selectedWritingReport.source === 'managed' ? 'Lexi AI' : '历史外部来源'} · {format(new Date(selectedWritingReport.createdAt), 'yyyy-MM-dd HH:mm')}
-                </DialogDescription>
+              <DialogHeader className="shrink-0 flex-row items-start justify-between gap-3 border-b bg-background/95 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] backdrop-blur sm:px-6 sm:pt-5">
+                <div className="min-w-0 space-y-1.5">
+                  <DialogTitle>{selectedWritingReport.title}</DialogTitle>
+                  <DialogDescription>
+                    英文 {selectedWritingReport.content.submission.wordCount} 词 · {selectedWritingReport.source === 'managed' ? 'Lexi AI' : '历史外部来源'} · {format(new Date(selectedWritingReport.createdAt), 'yyyy-MM-dd HH:mm')}
+                  </DialogDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-10 shrink-0 sm:size-8"
+                  onClick={() => setSelectedWritingReportId(null)}
+                  aria-label="关闭"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
               </DialogHeader>
               <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
                 <WritingFeedbackContent
@@ -508,7 +441,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{selectedWritingReport.content.submission.essayText}</p>
                 </details>
               </div>
-              <DialogFooter className="mx-0 mb-0 shrink-0 px-4 py-3 sm:px-6">
+              <DialogFooter className="mx-0 mb-0 shrink-0 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-3">
                 <Button type="button" variant="outline" onClick={() => downloadWritingReport(selectedWritingReport)}>
                   <Download className="size-4" aria-hidden="true" />导出 Markdown
                 </Button>

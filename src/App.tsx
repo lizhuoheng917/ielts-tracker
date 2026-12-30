@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Layout } from '@/components/layout/Layout'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useEffect } from 'react'
-import { appRoutes } from '@/app/navigation'
+import { appRoutes, WritingFeedbackPage } from '@/app/navigation'
 import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { TrackerShadowSyncBridge } from '@/components/sync/TrackerShadowSyncBridge'
@@ -55,6 +55,7 @@ function TrackerWorkspace() {
           {appRoutes.map(({ path, Page }) => (
             <Route key={path} path={path} element={<Page />} />
           ))}
+          <Route path="/exam/writing" element={<WritingFeedbackPage />} />
           <Route path="*" element={<NotFoundRoute />} />
         </Route>
       </Routes>

@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PlusIcon } from 'lucide-react'
 import type { PracticeType } from '@/lib/types'
 import { PRACTICE_TYPE_OPTIONS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { useAiArtifactAccess } from '@/ai/useAiArtifactAccess'
-import {
-  learnerAiTaskKey,
-  learnerAiTaskScopeKey,
-  useLearnerAiTaskState,
-} from '@/ai/learnerAiTaskCoordinator'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -16,23 +11,41 @@ import { PracticeFormDialog } from '@/features/practice/PracticeDialogs'
 import { TabPanel } from '@/features/practice/PracticeTabPanel'
 import { TYPE_COLOR_MAP, TYPE_LABEL_MAP } from '@/features/practice/practiceHelpers'
 
+const VALID_PRACTICE_TYPES: readonly PracticeType[] = ['reading', 'listening', 'writing', 'speaking']
+
+function parseTabParam(value: string | null): PracticeType | null {
+  if (value && (VALID_PRACTICE_TYPES as readonly string[]).includes(value)) {
+    return value as PracticeType
+  }
+  return null
+}
+
 // ===== 主页面 =====
 export default function Practice() {
-  const [activeTab, setActiveTab] = useState<PracticeType>('reading')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = parseTabParam(searchParams.get('tab'))
+  const [activeTab, setActiveTab] = useState<PracticeType>(() => tabParam ?? 'reading')
   const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const artifactAccess = useAiArtifactAccess()
-  const scopeKey = learnerAiTaskScopeKey(artifactAccess)
-  const writingTaskKey = scopeKey
-    ? learnerAiTaskKey('writing_feedback', scopeKey, 'practice-writing')
-    : null
-  const { openRequestedTaskKey } = useLearnerAiTaskState()
 
   useEffect(() => {
-    if (writingTaskKey && openRequestedTaskKey === writingTaskKey) setActiveTab('writing')
-  }, [openRequestedTaskKey, writingTaskKey])
+    if (tabParam && tabParam !== activeTab) {
+      setActiveTab(tabParam)
+    }
+  }, [tabParam, activeTab])
+
+  const handleTabChange = (nextTab: PracticeType) => {
+    setActiveTab(nextTab)
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextTab === 'reading') {
+      nextParams.delete('tab')
+    } else {
+      nextParams.set('tab', nextTab)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
 
   const openAddDialog = (type: PracticeType) => {
-    setActiveTab(type)
+    handleTabChange(type)
     setAddDialogOpen(true)
   }
 
@@ -63,7 +76,7 @@ export default function Practice() {
       {/* Tabs 区域 */}
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as PracticeType)}
+        onValueChange={(v) => handleTabChange(v as PracticeType)}
         className="flex flex-col"
       >
         <TabsList variant="line" className="mb-2 w-full overflow-x-auto" aria-label="雅思模考科目">

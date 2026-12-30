@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-29-ai-monthly-shared-pool",
+  "release": "2026-12-30-writing-feedback-page",
   "Frontend": {
     "status": "changed",
-    "reason": "Upgrade managedAiQuota, AiQuotaNotice, and AI dialog copy to the rolling 30-day shared AI quota pool (with 32-bit safe setTimeout clamping and M月D日 reset formatting), and add an AI monthly quota overview section inside LexiAccountDialog."
+    "reason": "Convert AI Writing Correction from a modal dialog into a dedicated /exam/writing subpage on both mobile and desktop with an explicit exit button back to /exam?tab=writing, switch WritingCorrection action bars to normal document flow, and fix iOS safe-area top/bottom padding and in-header close button on the saved writing report viewer dialog."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Backend migration 20261229220000_ai_gateway_monthly_shared_pool.sql and Edge Function update live in lexi-ielts."
+    "reason": "Pure frontend route and layout change; no database schema, RPC, or Edge Function changes."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "No Lexi Control admin surface is touched by this Tracker release."
+    "reason": "No Lexi Control admin surface is touched."
   },
   "Deployment": {
     "status": "not-deployed",
-    "reason": "Local code and verification only; no commit, push, Supabase mutation or Cloudflare deployment was executed."
+    "reason": "Tracker Cloudflare Pages deployment follows local verification and push."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Tracker verify:release (verify:impact, typecheck, lint, vitest, production build and bundle verification) executed locally."
+    "reason": "Tracker verify:release (verify:impact, typecheck, lint, vitest, production build and bundle verification) and verify-sw-contract.mjs executed locally."
   }
 }

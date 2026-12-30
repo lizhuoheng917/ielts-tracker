@@ -486,7 +486,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       purpose: 'writing_feedback',
       scopeKey,
       label: deepAnalysis ? '写作深度分析' : '写作反馈',
-      returnPath: '/exam',
+      returnPath: '/exam/writing',
       context: { submission, snapshot } satisfies WritingTaskContext,
       request: {
         purpose: 'writing_feedback',
@@ -603,8 +603,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
 
   if (preview && (status === 'preview' || status === 'saving' || status === 'saved')) {
     return (
-      <div className="flex min-h-full flex-col" aria-live="polite">
-        <div className="space-y-5 pb-4">
+      <div className="space-y-5" aria-live="polite">
+        <div className="space-y-5">
           <AiQuotaNotice purpose="writing_feedback" active={quotaActive} costUnits={preview.submission.schemaVersion === 4 ? 2 : 1} className="text-sm" />
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/25 px-3 py-2.5">
             <Button type="button" variant="ghost" size="sm" onClick={returnToEditor} disabled={status === 'saving'}>
@@ -647,7 +647,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           )}
         </div>
 
-        <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border/80 bg-background/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="rounded-xl border border-border/70 bg-card/95 p-3.5 sm:p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={handleExport} className="w-full sm:w-auto">
               <Download className="size-4" aria-hidden="true" />
@@ -664,8 +664,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
   }
 
   return (
-    <div className="flex min-h-full flex-col" aria-busy={status === 'generating'}>
-      <div className="space-y-4 pb-4">
+    <div className="space-y-4" aria-busy={status === 'generating'}>
+      <div className="space-y-4">
         <AiQuotaNotice
           purpose="writing_feedback"
           active={quotaActive}
@@ -918,7 +918,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
         )}
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border/80 bg-background/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="rounded-xl border border-border/70 bg-card/95 p-3.5 sm:p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-5 text-muted-foreground">{deepAnalysis && promptInputMode === 'image' ? '题目图片与作文只用于本次分析，不保存原图。' : '题目与作文正文只用于本次批改。'}</p>
           <Button
