@@ -37,8 +37,9 @@ import {
 import {
   FREQUENCY_LABELS,
   getCategoryBadgeClass,
-  getCategoryLabel,
 } from './planConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 
 export interface PlanDeleteDialogProps {
   open: boolean
@@ -92,6 +93,10 @@ export function PlanAiGeneratorDialog({
   includePriorAIArtifacts,
   createPlanSnapshot,
 }: PlanAiGeneratorDialogProps) {
+  const workspaceConfig = useWorkspaceConfig()
+  const labels = workspaceConfig.subjectLabels
+  const coreLabelList = `${labels.reading}、${labels.listening}、${labels.writing}、${labels.speaking}`
+  const showVocabHint = workspaceConfig.enabledModules.words
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(94vw,56rem)] md:h-[min(86dvh,54rem)]">
@@ -123,28 +128,30 @@ export function PlanAiGeneratorDialog({
             </Popover>
           </div>
           <DialogDescription className="leading-5">
-            AI 只生成阅读、听力、写作、口语或综合计划；词汇计划请使用词汇中心的专用生成方式。
+            {showVocabHint
+              ? `AI 只生成${coreLabelList}或${labels.general}计划；词汇计划请使用词汇中心的专用生成方式。`
+              : `AI 会结合你的近期记录生成${coreLabelList}或${labels.general}计划草稿。`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-6 md:pb-6">
           <AIChatPanel
             createSnapshot={createPlanSnapshot}
-            placeholder="让 AI 安排阅读、听力、写作或口语计划..."
+            placeholder={`让 AI 安排${coreLabelList}或${labels.general}计划...`}
             chatContext="plans"
             quotaActive={open}
             suggestions={
               learningAnalysisCount > 0 && includePriorAIArtifacts
                 ? [
                     '根据我的历史学习报告，分析薄弱项并生成针对性的学习计划',
-                    '帮我制定一个为期四周的听力提升计划',
+                    `帮我制定一个为期四周的${labels.listening}提升计划`,
                     '根据我的基础，每天应该怎么安排学习？',
-                    '我阅读比较弱，帮我设计一个阅读专项训练',
+                    `我${labels.reading}比较弱，帮我设计一个${labels.reading}专项训练`,
                     '帮我规划周末的集中练习时间',
                   ]
                 : [
-                    '帮我制定一个为期四周的听力提升计划',
+                    `帮我制定一个为期四周的${labels.listening}提升计划`,
                     '根据我的基础，每天应该怎么安排学习？',
-                    '我阅读比较弱，帮我设计一个阅读专项训练',
+                    `我${labels.reading}比较弱，帮我设计一个${labels.reading}专项训练`,
                     '我想每天早上和晚上各安排一个任务',
                     '帮我规划周末的集中练习时间',
                   ]
@@ -177,6 +184,7 @@ export function PlanDetailDialog({
   onRefreshReceipt,
   onNavigateWordsHub,
 }: PlanDetailDialogProps) {
+  const workspaceConfig = useWorkspaceConfig()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
@@ -196,7 +204,7 @@ export function PlanDetailDialog({
             </div>
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline" className={cn('text-xs', getCategoryBadgeClass(plan.category))}>
-                {getCategoryLabel(plan.category)}
+                {getWorkspaceSubjectLabel(workspaceConfig, plan.category)}
               </Badge>
               <Badge variant="outline" className="text-xs">
                 {FREQUENCY_LABELS[getPlanFrequency(plan)]}

@@ -22,10 +22,19 @@ import {
   PRESETS,
   SUBJECT_CONFIG,
 } from './timerConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
 
 // ===== 统计摘要卡片 =====
 export function StatsSummary() {
-  const records = useTimerStore((s) => s.records)
+  const workspaceConfig = useWorkspaceConfig()
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const rawRecords = useTimerStore((s) => s.records)
+  const records = useMemo(
+    () => filterRecordsByProfile(rawRecords, 'timer_record', workspaceConfig.profileId, profileBuckets),
+    [rawRecords, workspaceConfig.profileId, profileBuckets],
+  )
 
   // 今日练习时长（秒）
   const todayStr = format(new Date(), 'yyyy-MM-dd')
@@ -80,6 +89,8 @@ export function StatsSummary() {
 
 // ===== 计时器区域 =====
 export function TimerSection() {
+  const workspaceConfig = useWorkspaceConfig()
+  const subjectLabel = (key: TimerSubject) => workspaceConfig.subjectLabels[key]
   const {
     status,
     mode,
@@ -227,7 +238,7 @@ export function TimerSection() {
                   onClick={() => canSwitch && setSelectedSubject(key)}
                   disabled={!canSwitch}
                   aria-pressed={isActive}
-                  aria-label={`选择${config.label}练习`}
+                  aria-label={`选择${subjectLabel(key)}练习`}
                   className={cn(
                     'flex items-center gap-1 px-2.5 py-1.5 md:px-3 md:py-2 rounded-xl text-[13px] md:text-[14px] font-medium transition-all',
                     isActive
@@ -237,7 +248,7 @@ export function TimerSection() {
                   )}
                 >
                   {config.icon}
-                  {config.label}
+                  {subjectLabel(key)}
                 </button>
               )
             })}
@@ -250,7 +261,7 @@ export function TimerSection() {
               height="200"
               viewBox="0 0 200 200"
               role="img"
-              aria-label={`${subjectConfig.label}${selectedMode === 'countdown' ? '倒计时' : '正计时'} ${formatTimerDisplay(displaySeconds)}`}
+              aria-label={`${subjectLabel(selectedSubject)}${selectedMode === 'countdown' ? '倒计时' : '正计时'} ${formatTimerDisplay(displaySeconds)}`}
               className="h-[180px] w-[180px] md:h-[240px] md:w-[240px]"
             >
               <defs>

@@ -72,7 +72,7 @@ function AuthBrand() {
       <BrandMark className="size-11" />
       <div>
         <p className="text-base font-semibold tracking-tight text-foreground">Lexi Tracker</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">雅思学习规划与复盘</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">学习规划、专注记录与 AI 复盘</p>
       </div>
     </div>
   )
@@ -331,7 +331,7 @@ export function TrackerAuthScreen({
       ? {
           eyebrow: 'CREATE YOUR SPACE',
           title: '创建统一学习账户',
-          description: '一个 Lexi 账号，连接背词与雅思学习记录。',
+          description: '一个 Lexi 账号，连接背词与多科学习记录。',
           submit: '创建账户',
         }
       : {
@@ -352,7 +352,7 @@ export function TrackerAuthScreen({
               <BrandMark className="size-11 shadow-[0_12px_28px_-15px_rgb(10_10_55/0.95)]" />
               <div>
                 <p className="text-base font-semibold tracking-tight">Lexi Tracker</p>
-                <p className="mt-0.5 text-xs text-indigo-100/85">雅思学习规划与复盘</p>
+                <p className="mt-0.5 text-xs text-indigo-100/85">学习规划、专注记录与 AI 复盘</p>
               </div>
             </div>
             <div className="mt-12 max-w-lg sm:mt-16">
@@ -540,10 +540,10 @@ export function TrackerAuthScreen({
             <DialogTitle className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="size-[18px]" /></span>先以本机模式使用？</DialogTitle>
             <DialogDescription>你可以先完整使用学习功能，之后再登录并确认数据归属。</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 px-5 py-4 text-sm leading-6 text-muted-foreground">
-            <p><strong className="text-foreground">无法多端同步：</strong>当前记录只保存在这台设备的浏览器中。</p>
-            <p><strong className="text-foreground">请注意备份：</strong>清除浏览器数据可能会丢失记录。</p>
-            <p><strong className="text-foreground">随时可以登录：</strong>首次登录时会先要求确认这些本机记录属于当前账号。</p>
+          <div className="space-y-2.5 px-5 py-4 text-sm leading-6 text-muted-foreground">
+            <p><strong className="text-foreground">仅保存在本机：</strong>记录保存在当前浏览器，清除数据可能丢失。</p>
+            <p><strong className="text-foreground">云同步与 AI 需登录：</strong>多端同步、AI 写作批改与计划建议需登录账号后开启。</p>
+            <p><strong className="text-foreground">后续一键认领：</strong>登录后确认归属即可衔接现有记录，不会覆盖或丢失。</p>
           </div>
           <DialogFooter className="border-t border-border/80 px-5 py-4 sm:justify-between">
             <Button type="button" variant="outline" onClick={() => setLocalPromptOpen(false)}>返回登录</Button>

@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDuration, SUBJECT_CONFIG } from './timerConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 
 // ===== 练习记录表单弹窗（计时结束后 / 手动添加） =====
 export function RecordFormDialog({
@@ -39,6 +40,7 @@ export function RecordFormDialog({
   defaultDuration: number // 实际时长（秒）
 }) {
   const addRecord = useTimerStore((s) => s.addRecord)
+  const workspaceConfig = useWorkspaceConfig()
   const fieldId = useId()
   const subjectLabelId = `${fieldId}-subject-label`
   const durationId = `${fieldId}-duration`
@@ -143,11 +145,11 @@ export function RecordFormDialog({
                     type="button"
                     onClick={() => setSubject(key)}
                     aria-pressed={isActive}
-                    aria-label={`选择${config.label}科目`}
+                    aria-label={`选择${workspaceConfig.subjectLabels[key]}科目`}
                     className="text-sm gap-1.5"
                   >
                     {config.icon}
-                    {config.label}
+                    {workspaceConfig.subjectLabels[key]}
                   </Button>
                 )
               })}
@@ -225,6 +227,7 @@ export function EditRecordDialog({
   record: TimerRecord | null
 }) {
   const updateRecord = useTimerStore((s) => s.updateRecord)
+  const workspaceConfig = useWorkspaceConfig()
   const fieldId = useId()
   const subjectLabelId = `${fieldId}-subject-label`
   const dateId = `${fieldId}-date`
@@ -326,11 +329,11 @@ export function EditRecordDialog({
                     type="button"
                     onClick={() => setSubject(key)}
                     aria-pressed={isActive}
-                    aria-label={`选择${config.label}科目`}
+                    aria-label={`选择${workspaceConfig.subjectLabels[key]}科目`}
                     className="text-sm gap-1.5"
                   >
                     {config.icon}
-                    {config.label}
+                    {workspaceConfig.subjectLabels[key]}
                   </Button>
                 )
               })}

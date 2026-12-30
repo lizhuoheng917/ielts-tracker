@@ -10,33 +10,54 @@ import { MetricGroup } from '@/components/ui/metric-group'
 import {
   formatDateCN,
   formatDuration,
-  formatScore,
   TYPE_COLOR_MAP,
-  TYPE_LABEL_MAP,
 } from './practiceHelpers'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import {
+  decodeScoreFromStorage,
+  formatWorkspaceScore,
+  getScoreScaleMeta,
+} from '@/features/workspace/workspaceConfig'
 
 // ===== 统计摘要卡片 =====
 export function StatsSummary({ type }: { type: PracticeType }) {
-  const allRecords = usePracticeStore((s) => s.records)
-  const records = useMemo(() => allRecords.filter((r) => r.type === type), [allRecords, type])
+  const workspaceConfig = useWorkspaceConfig()
+  const typeLabel = workspaceConfig.subjectLabels[type]
+  const scale = workspaceConfig.subjectScoreScales[type]
+  const scaleMeta = getScoreScaleMeta(scale)
+  const rawRecords = usePracticeStore((s) => s.records)
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const records = useMemo(
+    () => filterRecordsByProfile(rawRecords, 'practice_record', workspaceConfig.profileId, profileBuckets)
+      .filter((r) => r.type === type),
+    [rawRecords, profileBuckets, workspaceConfig.profileId, type],
+  )
 
   const count = records.length
   const totalDuration = records.reduce((sum, r) => sum + r.duration, 0)
-  const scoredRecords = records.filter((r) => r.score !== undefined && r.score > 0)
+  const scoredValues = scale === 'none'
+    ? []
+    : records
+        .map((r) => decodeScoreFromStorage(r.score, scale))
+        .filter((v): v is number => typeof v === 'number' && v > 0)
   const avgScore =
-    scoredRecords.length > 0
-      ? scoredRecords.reduce((sum, r) => sum + (r.score ?? 0), 0) / scoredRecords.length
+    scoredValues.length > 0
+      ? scoredValues.reduce((sum, v) => sum + v, 0) / scoredValues.length
       : undefined
 
   return (
     <MetricGroup
-      ariaLabel={`${TYPE_LABEL_MAP[type]}模考概览`}
+      ariaLabel={`${typeLabel}模考概览`}
       columns={3}
       items={[
         {
           label: '平均分',
           value: avgScore !== undefined ? avgScore.toFixed(1) : '—',
-          description: avgScore !== undefined ? '雅思分数' : '尚未评分',
+          description: scale === 'none'
+            ? '当前不计分'
+            : avgScore !== undefined ? scaleMeta.shortLabel : '尚未评分',
           tone: type,
         },
         {
@@ -76,7 +97,10 @@ export function PracticeRecordList({
   onEdit: (record: PracticeRecord) => void
   onDelete: (record: PracticeRecord) => void
 }) {
-  const typeLabel = TYPE_LABEL_MAP[type]
+  const workspaceConfig = useWorkspaceConfig()
+  const typeLabel = workspaceConfig.subjectLabels[type]
+  const scale = workspaceConfig.subjectScoreScales[type]
+  const scaleMeta = getScoreScaleMeta(scale)
   const color = TYPE_COLOR_MAP[type]
 
   if (records.length === 0) {
@@ -154,7 +178,7 @@ export function PracticeRecordList({
                   {formatDuration(record.duration)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums" style={{ color }}>
-                  {record.score && record.score > 0 ? formatScore(record.score) : '—'}
+                  {formatWorkspaceScore(record.score, scale)}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">
                   <p className="truncate" title={record.note}>{record.note || '—'}</p>
@@ -205,9 +229,9 @@ export function PracticeRecordList({
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-lg font-bold tabular-nums" style={{ color }}>
-                    {record.score && record.score > 0 ? formatScore(record.score) : '—'}
+                    {formatWorkspaceScore(record.score, scale)}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">雅思分数</p>
+                  <p className="text-[11px] text-muted-foreground">{scaleMeta.shortLabel}</p>
                 </div>
               </div>
 

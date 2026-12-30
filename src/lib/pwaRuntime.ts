@@ -18,6 +18,8 @@ interface BeforeInstallPromptEvent extends Event {
 export interface TrackerPwaRuntimeState {
   updateAvailable: boolean
   updateDismissed: boolean
+  updateVersionLabel: string | null
+  updateNotes: string[]
   isOnline: boolean
   installMode: TrackerPwaInstallMode
   installDismissed: boolean
@@ -30,6 +32,26 @@ function getCurrentBuildId(): string {
   } catch {
     return ''
   }
+}
+
+export function parseRemoteUpdateDetails(remotePayload: unknown): {
+  versionLabel: string | null
+  notes: string[]
+} {
+  if (!remotePayload || typeof remotePayload !== 'object' || Array.isArray(remotePayload)) {
+    return { versionLabel: null, notes: [] }
+  }
+  const record = remotePayload as { version?: unknown; notes?: unknown }
+  const versionLabel = typeof record.version === 'string' && record.version.trim().length > 0
+    ? record.version.trim().slice(0, 32)
+    : null
+  const notes = Array.isArray(record.notes)
+    ? record.notes
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim().slice(0, 160))
+        .slice(0, 10)
+    : []
+  return { versionLabel, notes }
 }
 
 export function isRemoteBuildNewer(currentBuildId: string, remotePayload: unknown): string | null {
@@ -104,6 +126,8 @@ const listeners = new Set<Listener>()
 let state: TrackerPwaRuntimeState = {
   updateAvailable: false,
   updateDismissed: false,
+  updateVersionLabel: null,
+  updateNotes: [],
   isOnline: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   installMode: 'none',
   installDismissed: false,
@@ -115,17 +139,31 @@ function emit(patch: Partial<TrackerPwaRuntimeState>) {
   listeners.forEach((listener) => listener())
 }
 
-function markUpdateDetected(newBuildId?: string | null) {
+function markUpdateDetected(
+  newBuildId?: string | null,
+  details?: { versionLabel: string | null; notes: string[] },
+) {
+  const detailsPatch = details
+    ? {
+        updateVersionLabel: details.versionLabel,
+        updateNotes: details.notes,
+      }
+    : {}
   if (newBuildId) {
     const isNewerBuild = newBuildId !== detectedBuildId
     detectedBuildId = newBuildId
     emit({
       updateAvailable: true,
       updateDismissed: isNewerBuild ? false : state.updateDismissed,
+      ...detailsPatch,
     })
     return
   }
-  emit({ updateAvailable: true, updateDismissed: state.updateAvailable ? state.updateDismissed : false })
+  emit({
+    updateAvailable: true,
+    updateDismissed: state.updateAvailable ? state.updateDismissed : false,
+    ...detailsPatch,
+  })
 }
 
 function syncInstallState() {
@@ -301,7 +339,7 @@ export async function checkForTrackerPwaUpdate(options: { force?: boolean } = {}
         const payload: unknown = await response.json()
         const newerBuildId = isRemoteBuildNewer(currentBuildId, payload)
         if (newerBuildId) {
-          markUpdateDetected(newerBuildId)
+          markUpdateDetected(newerBuildId, parseRemoteUpdateDetails(payload))
           foundUpdate = true
         }
       }

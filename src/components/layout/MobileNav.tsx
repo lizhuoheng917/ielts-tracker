@@ -14,6 +14,8 @@ import { useAchievementStore } from '@/stores/achievementStore'
 import { BrandMark } from '@/components/brand/brand-mark'
 import { useAuth } from '@/auth/authContext'
 import { useAccountDialog } from '@/components/account/accountDialogContext'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { isRouteEnabledInWorkspace } from '@/features/workspace/workspaceConfig'
 
 export function MobileNav() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -22,13 +24,19 @@ export function MobileNav() {
   const firstMenuItemRef = useRef<HTMLAnchorElement>(null)
   const { pathname } = useLocation()
   const { level } = useAchievementStore()
-  const { status: authStatus, user } = useAuth()
+  const { status: authStatus, user, guestMode } = useAuth()
   const { openAccountDialog } = useAccountDialog()
+  const workspaceConfig = useWorkspaceConfig()
   const currentLevel = LEVELS.find((item) => item.level === level) || LEVELS[0]
   const currentRoute = findRoute(pathname)
-  const moreIsActive = mobileMoreRoutes.some((route) => isRouteActive(pathname, route))
-  const accountDetail = user?.email
-    ?? (authStatus === 'signed-out' ? '登录已有账号' : authStatus === 'initializing' ? '读取账号状态…' : '本地模式')
+  const visibleMoreRoutes = mobileMoreRoutes.filter((route) => isRouteEnabledInWorkspace(route.id, workspaceConfig))
+  const moreIsActive = visibleMoreRoutes.some((route) => isRouteActive(pathname, route))
+  const isGuestLocal = authStatus === 'signed-out' && guestMode
+  const accountTitle = isGuestLocal ? '本机模式' : 'Lexi 账号'
+  const accountDetail = isGuestLocal
+    ? '登录同步与解锁 AI'
+    : (user?.email
+      ?? (authStatus === 'signed-out' ? '登录已有账号' : authStatus === 'initializing' ? '读取账号状态…' : '本地模式'))
 
   useEffect(() => {
     if (!menuOpen) return
@@ -87,7 +95,7 @@ export function MobileNav() {
               {currentRoute?.label ?? 'Lexi Tracker'}
             </p>
             <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-              {currentRoute?.description ?? '雅思学习规划与复盘'}
+              {currentRoute?.description ?? workspaceConfig.subtitle}
             </p>
           </div>
         </div>
@@ -207,7 +215,7 @@ export function MobileNav() {
           </div>
 
           <nav aria-label="更多功能" className="grid grid-cols-2 gap-2">
-            {mobileMoreRoutes.map((item, index) => (
+            {visibleMoreRoutes.map((item, index) => (
               <NavLink
                 ref={index === 0 ? firstMenuItemRef : undefined}
                 key={item.path}
@@ -248,14 +256,26 @@ export function MobileNav() {
                 setMenuOpen(false)
                 window.requestAnimationFrame(() => openAccountDialog(returnFocus))
               }}
-              className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border/70 bg-background/60 px-3 py-2.5 text-left outline-none transition-colors hover:border-primary/20 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                'group flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                isGuestLocal
+                  ? 'border-primary/25 bg-primary/[0.06] hover:bg-primary/10'
+                  : 'border-border/70 bg-background/60 hover:border-primary/20 hover:bg-accent',
+              )}
               aria-label="打开 Lexi 账号"
             >
               <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                 <UserRound className="size-[18px]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-foreground">Lexi 账号</span>
+                <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <span>{accountTitle}</span>
+                  {isGuestLocal && (
+                    <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
+                      未同步
+                    </span>
+                  )}
+                </span>
                 <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{accountDetail}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PlusIcon } from 'lucide-react'
 import type { PracticeType } from '@/lib/types'
@@ -9,7 +9,8 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PracticeFormDialog } from '@/features/practice/PracticeDialogs'
 import { TabPanel } from '@/features/practice/PracticeTabPanel'
-import { TYPE_COLOR_MAP, TYPE_LABEL_MAP } from '@/features/practice/practiceHelpers'
+import { TYPE_COLOR_MAP } from '@/features/practice/practiceHelpers'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 
 const VALID_PRACTICE_TYPES: readonly PracticeType[] = ['reading', 'listening', 'writing', 'speaking']
 
@@ -22,19 +23,13 @@ function parseTabParam(value: string | null): PracticeType | null {
 
 // ===== 主页面 =====
 export default function Practice() {
+  const workspaceConfig = useWorkspaceConfig()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = parseTabParam(searchParams.get('tab'))
-  const [activeTab, setActiveTab] = useState<PracticeType>(() => tabParam ?? 'reading')
+  const activeTab: PracticeType = tabParam ?? 'reading'
   const [addDialogOpen, setAddDialogOpen] = useState(false)
 
-  useEffect(() => {
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTab(tabParam)
-    }
-  }, [tabParam, activeTab])
-
   const handleTabChange = (nextTab: PracticeType) => {
-    setActiveTab(nextTab)
     const nextParams = new URLSearchParams(searchParams)
     if (nextTab === 'reading') {
       nextParams.delete('tab')
@@ -59,12 +54,12 @@ export default function Practice() {
       <PageHeader
         eyebrow="Mock test log"
         title="模考记录"
-        description="按听说读写整理模拟考试，用筛选和分数变化定位下一轮训练重点。"
+        description={`按${PRACTICE_TYPE_OPTIONS.map((opt) => workspaceConfig.subjectLabels[opt.value]).join('、')}整理模拟考试，用筛选和分数变化定位下一轮训练重点。`}
         actions={(
           <Button
             type="button"
             onClick={() => openAddDialog(activeTab)}
-            aria-label={`添加${TYPE_LABEL_MAP[activeTab]}模考记录`}
+            aria-label={`添加${workspaceConfig.subjectLabels[activeTab]}模考记录`}
             className="w-full sm:w-auto"
           >
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
@@ -79,31 +74,34 @@ export default function Practice() {
         onValueChange={(v) => handleTabChange(v as PracticeType)}
         className="flex flex-col"
       >
-        <TabsList variant="line" className="mb-2 w-full overflow-x-auto" aria-label="雅思模考科目">
-          {PRACTICE_TYPE_OPTIONS.map((opt) => (
-            <TabsTrigger
-              key={opt.value}
-              value={opt.value}
-              aria-label={`${opt.label}模考记录`}
-              className={cn(
-                'data-active:text-foreground px-3 md:px-4 py-1.5 text-sm md:text-base',
-                'transition-colors transition-transform whitespace-nowrap active:scale-95'
-              )}
-              style={tabStyle(opt.value as PracticeType)}
-            >
-              <span
+        <TabsList variant="line" className="mb-2 w-full overflow-x-auto" aria-label="模考科目">
+          {PRACTICE_TYPE_OPTIONS.map((opt) => {
+            const label = workspaceConfig.subjectLabels[opt.value]
+            return (
+              <TabsTrigger
+                key={opt.value}
+                value={opt.value}
+                aria-label={`${label}模考记录`}
                 className={cn(
-                  'transition-colors',
-                  activeTab === opt.value && 'font-semibold'
+                  'data-active:text-foreground px-3 md:px-4 py-1.5 text-sm md:text-base',
+                  'transition-colors transition-transform whitespace-nowrap active:scale-95'
                 )}
-                style={{
-                  color: activeTab === opt.value ? opt.color : undefined,
-                }}
+                style={tabStyle(opt.value as PracticeType)}
               >
-                {opt.label}
-              </span>
-            </TabsTrigger>
-          ))}
+                <span
+                  className={cn(
+                    'transition-colors',
+                    activeTab === opt.value && 'font-semibold'
+                  )}
+                  style={{
+                    color: activeTab === opt.value ? opt.color : undefined,
+                  }}
+                >
+                  {label}
+                </span>
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
 
         {PRACTICE_TYPE_OPTIONS.map((opt) => (

@@ -17,6 +17,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Plus,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
   Star,
   Sun,
   Target,
+  Trash2,
   ListTodo,
   UserRound,
 } from 'lucide-react'
@@ -51,6 +53,10 @@ import { useAIPrivacyStore, type AIContextRangeDays } from '@/stores/aiPrivacySt
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useTrackerSyncStatusStore } from '@/sync/trackerSyncStatusStore'
 import { FeedbackDialog } from '@/features/support'
+import { useTrackerOnboarding } from '@/features/onboarding/onboardingContext'
+import { WorkspaceSettingsCard } from '@/features/workspace/WorkspaceSettingsCard'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { MAX_COUNTDOWN_MILESTONES } from '@/features/workspace/workspaceConfig'
 import {
   applyTrackerPwaUpdate,
   checkForTrackerPwaUpdate,
@@ -145,11 +151,18 @@ function SettingRow({ icon, title, description, control }: SettingRowProps) {
 export default function Settings() {
   const { status: authStatus, user, managedAiDataBinding } = useAuth()
   const { openAccountDialog } = useAccountDialog()
+  const { openOnboardingReplay } = useTrackerOnboarding()
   const trackerSyncStatus = useTrackerSyncStatusStore()
 
   const examDate = useSettingsStore((state) => state.examDate)
   const setExamDate = useSettingsStore((state) => state.setExamDate)
   const clearExamDate = useSettingsStore((state) => state.clearExamDate)
+  const workspaceConfig = useWorkspaceConfig()
+  const setPrimaryGoalTitle = useSettingsStore((state) => state.setPrimaryGoalTitle)
+  const addCountdownMilestone = useSettingsStore((state) => state.addCountdownMilestone)
+  const removeCountdownMilestone = useSettingsStore((state) => state.removeCountdownMilestone)
+  const [milestoneTitleDraft, setMilestoneTitleDraft] = useState('')
+  const [milestoneDateDraft, setMilestoneDateDraft] = useState('')
   const dashboardCardOrder = useSettingsStore((state) => state.dashboardCardOrder)
   const dashboardCardVisibility = useSettingsStore((state) => state.dashboardCardVisibility)
   const setDashboardCardVisibility = useSettingsStore((state) => state.setDashboardCardVisibility)
@@ -167,6 +180,7 @@ export default function Settings() {
 
   const [aiHelpDialogOpen, setAiHelpDialogOpen] = useState(false)
   const [homepagePersonalizationOpen, setHomepagePersonalizationOpen] = useState(false)
+  const [examGoalsDialogOpen, setExamGoalsDialogOpen] = useState(false)
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false)
 
   const visibleDashboardCardCount = Object.values(dashboardCardVisibility)
@@ -309,6 +323,8 @@ export default function Settings() {
         </div>
       </section>
 
+      <WorkspaceSettingsCard />
+
       <div className="grid gap-4 lg:grid-cols-2 md:gap-5">
         <Card>
           <CardHeader className="border-b border-border/80">
@@ -323,9 +339,9 @@ export default function Settings() {
               )}
             />
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <div className="space-y-2">
-              <Label htmlFor="exam-date">考试日期</Label>
+              <Label htmlFor="exam-date">{workspaceConfig.primaryGoalTitle}日期</Label>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,13rem)_1fr] sm:items-center">
                 <Input
                   id="exam-date"
@@ -345,9 +361,29 @@ export default function Settings() {
                     daysUntilExam === null ? 'bg-muted/50 text-muted-foreground' : 'bg-primary/10 font-semibold text-primary',
                   )}
                 >
-                  {daysUntilExam === null ? '设置后可在主页个性化中显示' : `距离考试 ${daysUntilExam} 天`}
+                  {daysUntilExam === null ? '设置后可在主页个性化中显示' : `距离${workspaceConfig.primaryGoalTitle} ${daysUntilExam} 天`}
                 </div>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/70 px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">目标名称与附加节点</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {workspaceConfig.milestones.length > 0
+                    ? `已添加 ${workspaceConfig.milestones.length} / ${MAX_COUNTDOWN_MILESTONES} 个附加倒计时`
+                    : `当前主目标：${workspaceConfig.primaryGoalTitle}（可再加 ${MAX_COUNTDOWN_MILESTONES} 个节点）`}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setExamGoalsDialogOpen(true)}
+              >
+                管理目标
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -532,9 +568,145 @@ export default function Settings() {
               问题反馈
             </Button>
           </section>
+          <section className="mt-3 flex flex-col gap-3 rounded-xl border border-border/80 bg-background/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Sparkles className="size-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-semibold leading-5 text-foreground">新用户功能引导</h2>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">随时重新查看核心模块位置与 AI 功能入口介绍。</p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={openOnboardingReplay}
+              className="min-h-10 w-full shrink-0 sm:w-auto"
+            >
+              <RotateCcw aria-hidden="true" />
+              重新查看引导
+            </Button>
+          </section>
           <PwaSettingsSection />
         </CardContent>
       </Card>
+
+      <Dialog open={examGoalsDialogOpen} onOpenChange={setExamGoalsDialogOpen}>
+        <DialogContent className="flex max-h-[min(90dvh,46rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+            <DialogTitle>管理考试目标与倒计时</DialogTitle>
+            <DialogDescription>
+              自定义主目标名称，并添加最多 {MAX_COUNTDOWN_MILESTONES} 个附加倒计时节点（如六级、期末考、复试）。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="min-h-0 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="space-y-2">
+              <Label htmlFor="primary-goal-title">主目标名称</Label>
+              <Input
+                id="primary-goal-title"
+                value={workspaceConfig.primaryGoalTitle}
+                maxLength={24}
+                onChange={(event) => setPrimaryGoalTitle(event.target.value)}
+                placeholder="例如：考研初试、雅思考试"
+                className="h-10"
+              />
+            </div>
+
+            <div className="space-y-2.5 border-t border-border/70 pt-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">附加倒计时节点</p>
+                <span className="text-xs text-muted-foreground">
+                  {workspaceConfig.milestones.length} / {MAX_COUNTDOWN_MILESTONES}
+                </span>
+              </div>
+
+              {workspaceConfig.milestones.length > 0 && (
+                <ul className="space-y-1.5" aria-label="已添加的倒计时节点">
+                  {workspaceConfig.milestones.map((milestone) => {
+                    const diff = differenceInCalendarDays(parseLocalDate(milestone.date), new Date())
+                    const badgeText = diff === 0 ? '今天' : diff > 0 ? `${diff} 天后` : `已过 ${Math.abs(diff)} 天`
+                    return (
+                      <li
+                        key={milestone.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="font-medium text-foreground">{milestone.title}</span>
+                          <span className="ml-2 tabular-nums text-muted-foreground">{milestone.date}</span>
+                        </div>
+                        <span className="shrink-0 font-semibold tabular-nums text-primary">{badgeText}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => removeCountdownMilestone(milestone.id)}
+                          aria-label={`删除节点 ${milestone.title}`}
+                          className="size-7 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-[1fr_10.5rem_auto]">
+                <Input
+                  aria-label="新倒计时节点名称"
+                  value={milestoneTitleDraft}
+                  maxLength={24}
+                  disabled={workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES}
+                  onChange={(event) => setMilestoneTitleDraft(event.target.value)}
+                  placeholder="节点名，如：六级 / 期末考"
+                  className="h-9"
+                />
+                <Input
+                  aria-label="新倒计时节点日期"
+                  type="date"
+                  value={milestoneDateDraft}
+                  disabled={workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES}
+                  onChange={(event) => setMilestoneDateDraft(event.target.value)}
+                  className="h-9"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9"
+                  disabled={
+                    workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES
+                    || !milestoneTitleDraft.trim()
+                    || !milestoneDateDraft
+                  }
+                  onClick={() => {
+                    addCountdownMilestone({
+                      title: milestoneTitleDraft,
+                      date: milestoneDateDraft,
+                    })
+                    setMilestoneTitleDraft('')
+                    setMilestoneDateDraft('')
+                  }}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  添加
+                </Button>
+              </div>
+              {workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES && (
+                <p className="text-[11px] text-muted-foreground">已达到附加节点上限（4 个），删除后可继续添加。</p>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
+            <Button type="button" onClick={() => setExamGoalsDialogOpen(false)}>
+              完成
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <FeedbackDialog
         open={feedbackDialogOpen}
@@ -569,7 +741,7 @@ export default function Settings() {
               {normalizeDashboardCardOrder(dashboardCardOrder).map((cardId, index, order) => {
                 const option = DASHBOARD_CARD_OPTIONS[cardId]
                 const visible = dashboardCardVisibility[cardId]
-                const unavailable = cardId === 'exam-countdown' && !examDate
+                const unavailable = cardId === 'exam-countdown' && !examDate && workspaceConfig.milestones.length === 0
                 return (
                   <li
                     key={cardId}

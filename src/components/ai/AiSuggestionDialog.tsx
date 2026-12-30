@@ -25,6 +25,8 @@ import {
   type ManagedAiQuotaState,
 } from '@/ai/managedAiQuota'
 import { useAuth } from '@/auth/authContext'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { withWorkspaceAiContext } from '@/features/workspace/workspaceAiContext'
 
 interface AiSuggestionDialogProps {
   open: boolean
@@ -36,6 +38,7 @@ export function AiSuggestionDialog({ open, onOpenChange }: AiSuggestionDialogPro
   const [localErrorCode, setLocalErrorCode] = useState<AiGatewayErrorCode | null>(null)
   const [quotaState, setQuotaState] = useState<ManagedAiQuotaState>({ status: 'idle', quota: null })
   const { status: authStatus } = useAuth()
+  const workspaceConfig = useWorkspaceConfig()
   const { openAccountDialog } = useAccountDialog()
   const navigate = useNavigate()
   const artifactAccess = useAiArtifactAccess()
@@ -94,7 +97,7 @@ export function AiSuggestionDialog({ open, onOpenChange }: AiSuggestionDialogPro
       request: {
         purpose: 'daily_suggestion',
         snapshot,
-        userInput: '生成建议',
+        userInput: withWorkspaceAiContext('生成建议', workspaceConfig),
       },
       onSuccess: (result) => {
         if (!isDailySuggestionV2(result.content)) {

@@ -43,6 +43,7 @@ import { useActivityLedgerStore } from '@/stores/activityLedgerStore'
 import { useDailyCheckinStore } from '@/stores/dailyCheckinStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useStreakStore } from '@/stores/streakStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 
 export type PlanMutationStatus = 'applied' | 'duplicate' | 'not_found' | 'busy' | 'failed'
 
@@ -302,6 +303,13 @@ export const usePlanStore = create<PlanStore>()(
               }))
               return { status: 'applied', targetId: plan.id } satisfies PlanMutationResult
             })
+            if (result.status === 'applied' && result.targetId) {
+              useWorkspaceBucketStore.getState().assignBucket(
+                'study_plan',
+                result.targetId,
+                useSettingsStore.getState().workspaceConfig.profileId,
+              )
+            }
             announceCurrentPlanRevision()
             return result
           } catch (error) {
@@ -603,7 +611,10 @@ export const usePlanStore = create<PlanStore>()(
                 ? { status: 'applied', targetId: id } satisfies PlanMutationResult
                 : failedPlanMutation(new Error('删除计划的数据事务未提交。'))
             })
-            if (result.status === 'applied') announceCurrentPlanRevision()
+            if (result.status === 'applied') {
+              useWorkspaceBucketStore.getState().removeBucket('study_plan', id)
+              announceCurrentPlanRevision()
+            }
             return result
           } catch (error) {
             return failedPlanMutation(error)

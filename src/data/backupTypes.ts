@@ -18,7 +18,7 @@ import type { WritingReport } from '@/stores/writingReportStore'
 export const BACKUP_FORMAT = 'ielts-tracker-backup' as const
 export const BACKUP_VERSION = 3 as const
 
-export interface BackupSettings extends Settings {
+export interface BackupSettings extends Omit<Settings, 'workspaceConfig'> {
   showExamCountdown: boolean
   showAiSuggestions: boolean
   showWordsDailySummary: boolean

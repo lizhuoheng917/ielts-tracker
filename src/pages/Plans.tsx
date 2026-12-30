@@ -45,6 +45,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { createCurrentLearningContext } from '@/ai/runtimeContext'
 import { useAIPrivacyStore } from '@/stores/aiPrivacyStore'
 import { PLAN_CATEGORY_OPTIONS } from '@/lib/constants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 import { DEFAULT_DATA_PAGE_SIZE, getDataPageCount, paginateItems } from '@/lib/dataView'
 import { addLocalDays, isLocalDate } from '@/lib/localDate'
 import { isVocabularyPlan } from '@/lib/planOwnership'
@@ -62,7 +66,6 @@ import { createWordsHubHref } from '@/features/words-plan-intent/wordsHub'
 import { useWordsPlanReceipts } from '@/features/words-plan-intent/useWordsPlanReceipts'
 import {
   FREQUENCY_LABELS,
-  getCategoryLabel,
   getTodayStr,
   SORT_LABELS,
   STATUS_LABELS,
@@ -79,7 +82,13 @@ import {
 export default function Plans() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const plans = usePlanStore((s) => s.plans)
+  const workspaceConfig = useWorkspaceConfig()
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const rawPlans = usePlanStore((s) => s.plans)
+  const plans = useMemo(
+    () => filterRecordsByProfile(rawPlans, 'study_plan', workspaceConfig.profileId, profileBuckets),
+    [rawPlans, workspaceConfig.profileId, profileBuckets],
+  )
   const executions = usePlanStore((s) => s.executions)
   const artifactAccess = useAiArtifactAccess()
   const scopeKey = learnerAiTaskScopeKey(artifactAccess)
@@ -531,12 +540,12 @@ export default function Plans() {
                 <Label htmlFor="plan-category-filter" className="text-xs text-muted-foreground">分类</Label>
                 <Select value={categoryFilter} onValueChange={(value) => value && setCategoryFilter(value as PlanCategoryFilter)}>
                   <SelectTrigger id="plan-category-filter" className="w-full">
-                    <SelectValue>{categoryFilter === 'all' ? '全部分类' : getCategoryLabel(categoryFilter)}</SelectValue>
+                    <SelectValue>{categoryFilter === 'all' ? '全部分类' : getWorkspaceSubjectLabel(workspaceConfig, categoryFilter)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全部分类</SelectItem>
                     {PLAN_CATEGORY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      <SelectItem key={option.value} value={option.value}>{getWorkspaceSubjectLabel(workspaceConfig, option.value)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

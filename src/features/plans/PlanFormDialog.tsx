@@ -40,10 +40,11 @@ import {
 } from '@/pages/Plans.presentation'
 import {
   FREQUENCY_LABELS,
-  PLAN_CATEGORY_LABELS,
   WEEKDAY_OPTIONS,
   type FormPlanFrequency,
 } from './planConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 
 export interface PlanFormDialogProps {
   open: boolean
@@ -70,6 +71,7 @@ export function PlanFormDialog({
   const editingId = editingPlan?.id ?? null
   const [formTitle, setFormTitle] = useState('')
   const [formDescription, setFormDescription] = useState('')
+  const workspaceConfig = useWorkspaceConfig()
   const [formCategory, setFormCategory] = useState<string>('general')
   const [formFreq, setFormFreq] = useState<FormPlanFrequency>('once')
   const [formWeekDays, setFormWeekDays] = useState<number[]>([])
@@ -304,29 +306,31 @@ export function PlanFormDialog({
             <Select value={formCategory} onValueChange={(v) => v && setFormCategory(v)}>
               <SelectTrigger id="plan-form-category" className="w-full">
                 <SelectValue>
-                  {(value) => PLAN_CATEGORY_LABELS[String(value)] ?? '选择分类'}
+                  {(value) => (value ? getWorkspaceSubjectLabel(workspaceConfig, String(value)) : '选择分类')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {PLAN_CENTER_CREATION_CATEGORIES.map((category) => (
-                  <SelectItem key={category} value={category}>{PLAN_CATEGORY_LABELS[category]}</SelectItem>
+                  <SelectItem key={category} value={category}>{getWorkspaceSubjectLabel(workspaceConfig, category)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs leading-5 text-muted-foreground">
-              词汇计划使用专用模板，请在
-              <button
-                type="button"
-                className="mx-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
-                  onOpenChange(false)
-                  onNavigateWords()
-                }}
-              >
-                词汇中心
-              </button>
-              创建。
-            </p>
+            {workspaceConfig.enabledModules.words && (
+              <p className="text-xs leading-5 text-muted-foreground">
+                词汇计划使用专用模板，请在
+                <button
+                  type="button"
+                  className="mx-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    onOpenChange(false)
+                    onNavigateWords()
+                  }}
+                >
+                  词汇中心
+                </button>
+                创建。
+              </p>
+            )}
           </div>
 
             {formFreq === 'once' && (

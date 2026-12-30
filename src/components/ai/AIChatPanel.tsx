@@ -47,6 +47,12 @@ import {
   managedAiQuotaActionState,
   type ManagedAiQuotaState,
 } from '@/ai/managedAiQuota'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import {
+  buildWorkspaceAiContextPrefix,
+  withWorkspaceAiContext,
+} from '@/features/workspace/workspaceAiContext'
+import type { WorkspaceConfig } from '@/features/workspace/workspaceConfig'
 
 interface AIChatPanelProps {
   createSnapshot: () => AiContextSnapshotV1
@@ -91,21 +97,31 @@ function conversationMessage(message: ChatMessageRecord): string {
   return [content, planTitles ? `草稿计划：${planTitles}` : ''].filter(Boolean).join('\n')
 }
 
-function buildBoundedUserInput(messages: readonly ChatMessageRecord[], current: string): string {
+function buildBoundedUserInput(
+  messages: readonly ChatMessageRecord[],
+  current: string,
+  workspaceConfig: WorkspaceConfig,
+): string {
+  const prefix = buildWorkspaceAiContextPrefix(workspaceConfig)
+  const prefixBudget = prefix ? prefix.length + 2 : 0
+  const maxBodyLength = Math.max(0, MAX_GATEWAY_USER_INPUT_LENGTH - prefixBudget)
   const currentSection = `当前请求：\n${current}`
   const historyLines = messages
     .slice(-6)
     .map((message) => `${message.role === 'user' ? '用户' : '助手'}：${conversationMessage(message)}`)
     .filter((line) => line.trim().length > 3)
-  if (historyLines.length === 0) return currentSection
+  if (historyLines.length === 0) {
+    return withWorkspaceAiContext(currentSection, workspaceConfig, MAX_GATEWAY_USER_INPUT_LENGTH)
+  }
 
   const historyHeader = '最近对话（只用于理解当前请求）：\n'
   const available = Math.max(
     0,
-    MAX_GATEWAY_USER_INPUT_LENGTH - currentSection.length - historyHeader.length - 2,
+    maxBodyLength - currentSection.length - historyHeader.length - 2,
   )
-  const history = historyLines.join('\n').slice(-available)
-  return `${historyHeader}${history}\n\n${currentSection}`
+  const history = available > 0 ? historyLines.join('\n').slice(-available) : ''
+  const body = history ? `${historyHeader}${history}\n\n${currentSection}` : currentSection
+  return withWorkspaceAiContext(body, workspaceConfig, MAX_GATEWAY_USER_INPUT_LENGTH)
 }
 
 function safeRestoredMessages(
@@ -155,6 +171,7 @@ export function AIChatPanel({
 }: AIChatPanelProps) {
   const { user, status: authStatus } = useAuth()
   const artifactAccess = useAiArtifactAccess()
+  const workspaceConfig = useWorkspaceConfig()
   const getStoreMessages = useChatStore((state) => state.getMessages)
   const chatSetMessages = useChatStore((state) => state.setMessages)
   const chatClearMessages = useChatStore((state) => state.clearMessages)
@@ -327,7 +344,7 @@ export function AIChatPanel({
       request: {
         purpose: 'plan_draft',
         snapshot,
-        userInput: buildBoundedUserInput(history, trimmed),
+        userInput: buildBoundedUserInput(history, trimmed, workspaceConfig),
       },
       onSuccess: (result) => {
         let draft: PlanDraftV2
@@ -370,7 +387,7 @@ export function AIChatPanel({
       )))
       if (mountedRef.current && currentChatKeyRef.current === chatKey) setError(message)
     })
-  }, [artifactAccess, chatKey, chatSetMessages, createSnapshot, currentScopeId, isLoading, quotaAction.blocked, quotaAction.reason, scrollToBottom, taskKey, taskScopeKey])
+  }, [artifactAccess, chatKey, chatSetMessages, createSnapshot, currentScopeId, isLoading, quotaAction.blocked, quotaAction.reason, scrollToBottom, taskKey, taskScopeKey, workspaceConfig])
 
   useEffect(() => {
     if (

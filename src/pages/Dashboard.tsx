@@ -52,7 +52,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { EmptyState } from '@/components/ui/empty-state'
 import { MetricGroup } from '@/components/ui/metric-group'
 import { SectionHeader } from '@/components/ui/section-header'
-import { BADGES, LEVELS, MOOD_OPTIONS, PLAN_CATEGORY_OPTIONS, WEEKDAY_LABELS } from '@/lib/constants'
+import { BADGES, LEVELS, MOOD_OPTIONS, WEEKDAY_LABELS } from '@/lib/constants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 import { isLocalDate, parseLocalDate, toLocalDate } from '@/lib/localDate'
 import { indexLatestPlanExecutionsForDate, isPlanScheduledForDate } from '@/lib/planView'
 import { getActivityLevel, getDateRangeSummary } from '@/lib/statsAnalytics'
@@ -68,6 +72,8 @@ import {
   normalizeDashboardCardOrder,
   type DashboardCardId,
 } from '@/features/dashboard/dashboardLayout'
+import { GuestLoginBanner } from '@/features/onboarding/GuestLoginBanner'
+import { TrackerChecklistCard } from '@/features/onboarding/TrackerChecklistCard'
 import { useAchievementStore } from '@/stores/achievementStore'
 import { useDiaryStore } from '@/stores/diaryStore'
 import { usePlanStore } from '@/stores/planStore'
@@ -153,6 +159,7 @@ function planScheduleLabel(plan: {
 }
 
 export default function Dashboard() {
+  const workspaceConfig = useWorkspaceConfig()
   const { status: authStatus, user } = useAuth()
   const artifactAccess = useAiArtifactAccess()
   const scopeKey = learnerAiTaskScopeKey(artifactAccess)
@@ -166,9 +173,22 @@ export default function Dashboard() {
   const lastCheckinDate = useSettingsStore((state) => state.lastCheckinDate)
   const checkIn = useSettingsStore((state) => state.checkIn)
   const wordRecords = useWordStore((state) => state.records)
-  const practiceRecords = usePracticeStore((state) => state.records)
-  const timerRecords = useTimerStore((state) => state.records)
-  const plans = usePlanStore((state) => state.plans)
+  const profileBuckets = useWorkspaceBucketStore((state) => state.buckets)
+  const rawPracticeRecords = usePracticeStore((state) => state.records)
+  const rawTimerRecords = useTimerStore((state) => state.records)
+  const rawPlans = usePlanStore((state) => state.plans)
+  const practiceRecords = useMemo(
+    () => filterRecordsByProfile(rawPracticeRecords, 'practice_record', workspaceConfig.profileId, profileBuckets),
+    [rawPracticeRecords, workspaceConfig.profileId, profileBuckets],
+  )
+  const timerRecords = useMemo(
+    () => filterRecordsByProfile(rawTimerRecords, 'timer_record', workspaceConfig.profileId, profileBuckets),
+    [rawTimerRecords, workspaceConfig.profileId, profileBuckets],
+  )
+  const plans = useMemo(
+    () => filterRecordsByProfile(rawPlans, 'study_plan', workspaceConfig.profileId, profileBuckets),
+    [rawPlans, workspaceConfig.profileId, profileBuckets],
+  )
   const executions = usePlanStore((state) => state.executions)
   const setExecutionForDate = usePlanStore((state) => state.setExecutionForDate)
   const diaryEntries = useDiaryStore((state) => state.entries)
@@ -413,7 +433,11 @@ export default function Dashboard() {
 
   const visibleDashboardCardOrder = normalizeDashboardCardOrder(dashboardCardOrder)
     .filter((cardId) => dashboardCardVisibility[cardId])
-    .filter((cardId) => cardId !== 'exam-countdown' || Boolean(examCountdown))
+    .filter((cardId) => cardId !== 'exam-countdown' || Boolean(examCountdown) || workspaceConfig.milestones.length > 0)
+  const sortedMilestones = useMemo(
+    () => [...workspaceConfig.milestones].sort((a, b) => a.date.localeCompare(b.date)),
+    [workspaceConfig.milestones],
+  )
   const dashboardCardRows = createDashboardCardRows(visibleDashboardCardOrder)
 
   const renderDashboardCard = (cardId: DashboardCardId) => {
@@ -427,34 +451,78 @@ export default function Dashboard() {
           />
         )
       case 'exam-countdown':
-        if (!examCountdown) return null
+        if (!examCountdown && sortedMilestones.length === 0) return null
         return (
           <Card size="sm" className="h-full">
-            <CardContent>
-              <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <CalendarDays className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-semibold">考试倒计时</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {examDate ? format(parseLocalDate(examDate), 'yyyy年M月d日') : ''}
-                  </p>
+            <CardContent className="space-y-3">
+              {examCountdown ? (
+                <div>
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <CalendarDays className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-sm font-semibold">{workspaceConfig.primaryGoalTitle || '考试倒计时'}</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {examDate ? format(parseLocalDate(examDate), 'yyyy年M月d日') : ''}
+                      </p>
+                    </div>
+                    <span className={cn('shrink-0 text-2xl font-bold tabular-nums', countdownTone)}>
+                      {examCountdown.daysLeft}<span className="ml-1 text-xs font-medium">天</span>
+                    </span>
+                  </div>
+                  <div
+                    className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-label={`${workspaceConfig.primaryGoalTitle || '目标'} 90 天备考周期进度`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(examCountdown.progress)}
+                  >
+                    <div className={cn('h-full rounded-full', countdownBar)} style={{ width: `${examCountdown.progress}%` }} />
+                  </div>
                 </div>
-                <span className={cn('shrink-0 text-2xl font-bold tabular-nums', countdownTone)}>
-                  {examCountdown.daysLeft}<span className="ml-1 text-xs font-medium">天</span>
-                </span>
-              </div>
-              <div
-                className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-label="90 天备考周期进度"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(examCountdown.progress)}
-              >
-                <div className={cn('h-full rounded-full', countdownBar)} style={{ width: `${examCountdown.progress}%` }} />
-              </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <CalendarDays className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm font-semibold">目标倒计时</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">已添加 {sortedMilestones.length} 个备考节点</p>
+                  </div>
+                </div>
+              )}
+
+              {sortedMilestones.length > 0 && (
+                <ul
+                  aria-label="附加倒计时节点"
+                  className={cn('space-y-1.5', examCountdown && 'border-t border-border/70 pt-2.5')}
+                >
+                  {sortedMilestones.map((milestone) => {
+                    const diff = differenceInCalendarDays(parseLocalDate(milestone.date), new Date())
+                    const badgeText = diff === 0 ? '就是今天' : diff > 0 ? `还剩 ${diff} 天` : `已过 ${Math.abs(diff)} 天`
+                    return (
+                      <li key={milestone.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="min-w-0 truncate font-medium text-foreground">{milestone.title}</span>
+                        <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                          <span className="hidden tabular-nums sm:inline">{format(parseLocalDate(milestone.date), 'M月d日')}</span>
+                          <span className={cn(
+                            'rounded-full px-2 py-0.5 font-semibold tabular-nums',
+                            diff < 0
+                              ? 'bg-muted text-muted-foreground'
+                              : diff <= 14
+                                ? 'bg-danger-surface text-danger'
+                                : 'bg-primary/10 text-primary',
+                          )}>
+                            {badgeText}
+                          </span>
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </CardContent>
           </Card>
         )
@@ -739,17 +807,20 @@ export default function Dashboard() {
         </div>
       )}
 
+      <GuestLoginBanner />
+      <TrackerChecklistCard />
+
       <MetricGroup
         ariaLabel="今日学习概览"
-        columns={4}
+        columns={workspaceConfig.enabledModules.words ? 4 : 3}
         items={[
-          {
+          ...(workspaceConfig.enabledModules.words ? [{
             label: '今日背词',
             value: todaySummary.totalWords.toLocaleString('zh-CN'),
             description: '词',
             icon: <BookA />,
-            tone: 'primary',
-          },
+            tone: 'primary' as const,
+          }] : []),
           {
             label: '今日学习',
             value: `${todaySummary.displayMinutes} 分钟`,
@@ -849,7 +920,7 @@ export default function Dashboard() {
               <div className="flex flex-wrap gap-2">
                 {selectedPlan.category && (
                   <Badge variant="outline">
-                    {PLAN_CATEGORY_OPTIONS.find((option) => option.value === selectedPlan.category)?.label ?? selectedPlan.category}
+                    {getWorkspaceSubjectLabel(workspaceConfig, selectedPlan.category)}
                   </Badge>
                 )}
                 {selectedPlan.frequency && (

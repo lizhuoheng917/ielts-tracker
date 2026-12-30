@@ -55,13 +55,24 @@ import { WritingReportItem } from './WritingReportItem'
 import {
   downloadWritingReport,
   SORT_LABELS,
-  TYPE_LABEL_MAP,
 } from './practiceHelpers'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { getWritingFeedbackTabType } from '@/features/workspace/writingRubric'
 
 // ===== Tab 内容 =====
 export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => void }) {
+  const workspaceConfig = useWorkspaceConfig()
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const typeLabel = workspaceConfig.subjectLabels[type]
+  const isWritingFeedbackTab = type === getWritingFeedbackTabType(workspaceConfig)
   const navigate = useNavigate()
-  const allRecords = usePracticeStore((s) => s.records)
+  const rawRecords = usePracticeStore((s) => s.records)
+  const allRecords = useMemo(
+    () => filterRecordsByProfile(rawRecords, 'practice_record', workspaceConfig.profileId, profileBuckets),
+    [rawRecords, workspaceConfig.profileId, profileBuckets],
+  )
   const [editingRecord, setEditingRecord] = useState<PracticeRecord | null>(null)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<PracticeRecord | null>(null)
@@ -179,8 +190,8 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
     <div className="space-y-4 md:space-y-5">
       <StatsSummary type={type} />
 
-      {/* 写作 Tab AI 批改入口 */}
-      {type === 'writing' && (
+      {/* 写作 AI 批改入口（雅思挂在写作 Tab，考研挂在英语 Tab） */}
+      {isWritingFeedbackTab && workspaceConfig.enabledModules.writingFeedback && (
         <Card interactive className="py-0">
           <button
             type="button"
@@ -194,7 +205,11 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
               </div>
               <div>
                 <p className="text-sm font-semibold">AI 写作批改</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">提供题目信息与作文，生成可执行反馈</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {workspaceConfig.profileId === 'kaoyan'
+                    ? '支持考研英语一 / 英语二大小作文批改与逐句润色'
+                    : '提供题目信息与作文，生成可执行反馈'}
+                </p>
               </div>
             </div>
             <span className="shrink-0 text-sm font-medium text-primary">开始批改 →</span>
@@ -203,8 +218,8 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
       )}
 
       <DataToolbar
-        aria-label={`筛选${TYPE_LABEL_MAP[type]}模考记录`}
-        mobileFilterTitle={`筛选${TYPE_LABEL_MAP[type]}模考记录`}
+        aria-label={`筛选${typeLabel}模考记录`}
+        mobileFilterTitle={`筛选${typeLabel}模考记录`}
         mobileFilterCount={
           Number(sortOrder !== 'newest')
           + Number(Boolean(dateFrom))
@@ -305,7 +320,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
         totalItems={filteredRecords.length}
         onPageChange={setCurrentPage}
         itemLabel="条记录"
-        aria-label={`${TYPE_LABEL_MAP[type]}模考记录分页`}
+        aria-label={`${typeLabel}模考记录分页`}
       />
 
       {/* 编辑弹窗 */}
@@ -329,7 +344,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
       />
 
       {/* AI 写作报告：V2 使用账号隔离的统一内容仓库；旧报告只读保留。 */}
-      {type === 'writing' && (writingArtifacts.length > 0 || writingReports.length > 0) && (
+      {isWritingFeedbackTab && (writingArtifacts.length > 0 || writingReports.length > 0) && (
         <Card size="sm" className="mt-3">
           <CardContent>
             <button

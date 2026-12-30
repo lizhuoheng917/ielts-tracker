@@ -6,6 +6,7 @@ import { useStreakStore } from '@/stores/streakStore'
 import { useAchievementStore } from '@/stores/achievementStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useActivityLedgerStore } from '@/stores/activityLedgerStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 import { createActivityTransactionPlan } from '@/data/activityTransaction'
 import { commitActivityTransaction } from '@/data/activityTransactionRuntime'
 import { rebuildActivityLedger } from '@/data/activityLedgerBootstrap'
@@ -291,6 +292,13 @@ export const useTimerStore = create<TimerStore>()(
               await checkPracticeBadgesWithinCanonicalLock()
               return { status: 'applied', targetId: record.id } satisfies TimerMutationResult
             })
+            if (result.status === 'applied' && result.targetId) {
+              useWorkspaceBucketStore.getState().assignBucket(
+                'timer_record',
+                result.targetId,
+                useSettingsStore.getState().workspaceConfig.profileId,
+              )
+            }
             announceTimerRevision()
             return result
           } catch (error) {
@@ -405,7 +413,10 @@ export const useTimerStore = create<TimerStore>()(
               await checkPracticeBadgesWithinCanonicalLock()
               return { status: 'applied', targetId: id } satisfies TimerMutationResult
             })
-            if (result.status === 'applied') announceTimerRevision()
+            if (result.status === 'applied') {
+              useWorkspaceBucketStore.getState().removeBucket('timer_record', id)
+              announceTimerRevision()
+            }
             return result
           } catch (error) {
             return failedMutation(error)

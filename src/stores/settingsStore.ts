@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { Settings } from '@/lib/types'
 import { STORAGE_PREFIX, DEFAULT_SETTINGS } from '@/lib/constants'
-import { toLocalDate } from '@/lib/localDate'
+import { isLocalDate, toLocalDate } from '@/lib/localDate'
 import { useAchievementStore } from '@/stores/achievementStore'
 import { useDailyCheckinStore } from '@/stores/dailyCheckinStore'
 import { useStreakStore } from '@/stores/streakStore'
@@ -25,6 +25,18 @@ import {
   normalizeDashboardSettings,
   type DashboardCardId,
 } from '@/features/dashboard/dashboardLayout'
+import {
+  MAX_COUNTDOWN_MILESTONES,
+  createKaoyanWorkspaceConfig,
+  createWorkspaceConfigFromPreset,
+  normalizeWorkspaceConfig,
+  type KaoyanTrackOptions,
+  type OptionalModuleId,
+  type ScoreScaleId,
+  type WorkspaceConfig,
+  type WorkspaceProfileId,
+} from '@/features/workspace/workspaceConfig'
+import type { PlanCategory, PracticeType } from '@/lib/types'
 
 interface CompleteCheckinOptions {
   recordActivity?: boolean
@@ -39,6 +51,16 @@ interface SettingsStore extends Settings {
   setDashboardCardVisibility: (cardId: DashboardCardId, show: boolean) => void
   moveDashboardCard: (cardId: DashboardCardId, direction: 'up' | 'down') => void
   resetDashboardCards: () => void
+  applyWorkspacePreset: (profileId: WorkspaceProfileId) => void
+  applyKaoyanTrack: (options: KaoyanTrackOptions) => void
+  setWorkspaceSubtitle: (subtitle: string) => void
+  setWorkspaceSubjectLabel: (key: PlanCategory, label: string) => void
+  setWorkspaceSubjectScoreScale: (key: PracticeType, scale: ScoreScaleId) => void
+  setWorkspaceModuleEnabled: (moduleId: OptionalModuleId, enabled: boolean) => void
+  setPrimaryGoalTitle: (title: string) => void
+  addCountdownMilestone: (input: { title: string; date: string }) => void
+  removeCountdownMilestone: (id: string) => void
+  resetWorkspaceConfig: () => void
   setTheme: (theme: 'light' | 'dark' | 'system') => void
   toggleTheme: () => void
   checkIn: () => boolean // 返回是否打卡成功（false = 今天已打过卡）
@@ -92,6 +114,122 @@ export const useSettingsStore = create<SettingsStore>()(
         showWordsDailySummary: true,
         dashboardCardOrder: [...DEFAULT_DASHBOARD_CARD_ORDER],
         dashboardCardVisibility: { ...DEFAULT_DASHBOARD_CARD_VISIBILITY },
+      }),
+      applyWorkspacePreset: (profileId) => set((state) => {
+        const nextConfig = {
+          ...createWorkspaceConfigFromPreset(profileId),
+          milestones: state.workspaceConfig.milestones,
+        }
+        return {
+          workspaceConfig: nextConfig,
+          showWordsDailySummary: nextConfig.enabledModules.words,
+          dashboardCardVisibility: {
+            ...state.dashboardCardVisibility,
+            'words-summary': nextConfig.enabledModules.words,
+          },
+        }
+      }),
+      applyKaoyanTrack: (options) => set((state) => {
+        const nextConfig = {
+          ...createKaoyanWorkspaceConfig(options),
+          milestones: state.workspaceConfig.milestones,
+        }
+        return {
+          workspaceConfig: nextConfig,
+          showWordsDailySummary: nextConfig.enabledModules.words,
+          dashboardCardVisibility: {
+            ...state.dashboardCardVisibility,
+            'words-summary': nextConfig.enabledModules.words,
+          },
+        }
+      }),
+      setWorkspaceSubtitle: (subtitle) => set((state) => ({
+        workspaceConfig: normalizeWorkspaceConfig({
+          ...state.workspaceConfig,
+          subtitle,
+        }),
+      })),
+      setWorkspaceSubjectLabel: (key, label) => set((state) => ({
+        workspaceConfig: {
+          ...state.workspaceConfig,
+          subjectLabels: {
+            ...state.workspaceConfig.subjectLabels,
+            [key]: label.trim().slice(0, 16) || createWorkspaceConfigFromPreset(state.workspaceConfig.profileId).subjectLabels[key],
+          },
+        },
+      })),
+      setWorkspaceSubjectScoreScale: (key, scale) => set((state) => ({
+        workspaceConfig: {
+          ...state.workspaceConfig,
+          subjectScoreScales: {
+            ...state.workspaceConfig.subjectScoreScales,
+            [key]: scale,
+          },
+        },
+      })),
+      setWorkspaceModuleEnabled: (moduleId, enabled) => set((state) => {
+        const nextConfig: WorkspaceConfig = {
+          ...state.workspaceConfig,
+          enabledModules: {
+            ...state.workspaceConfig.enabledModules,
+            [moduleId]: enabled,
+          },
+        }
+        if (moduleId === 'words') {
+          return {
+            workspaceConfig: nextConfig,
+            showWordsDailySummary: enabled,
+            dashboardCardVisibility: {
+              ...state.dashboardCardVisibility,
+              'words-summary': enabled,
+            },
+          }
+        }
+        return { workspaceConfig: nextConfig }
+      }),
+      setPrimaryGoalTitle: (title) => set((state) => ({
+        workspaceConfig: {
+          ...state.workspaceConfig,
+          primaryGoalTitle: title.trim().slice(0, 24)
+            || createWorkspaceConfigFromPreset(state.workspaceConfig.profileId).primaryGoalTitle,
+        },
+      })),
+      addCountdownMilestone: (input) => set((state) => {
+        const title = input.title.trim().slice(0, 24)
+        const date = input.date.trim()
+        if (
+          !title
+          || !isLocalDate(date)
+          || state.workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES
+        ) {
+          return state
+        }
+        return {
+          workspaceConfig: {
+            ...state.workspaceConfig,
+            milestones: [
+              ...state.workspaceConfig.milestones,
+              { id: crypto.randomUUID(), title, date },
+            ],
+          },
+        }
+      }),
+      removeCountdownMilestone: (id) => set((state) => ({
+        workspaceConfig: {
+          ...state.workspaceConfig,
+          milestones: state.workspaceConfig.milestones.filter((item) => item.id !== id),
+        },
+      })),
+      resetWorkspaceConfig: () => set((state) => {
+        const nextConfig = createWorkspaceConfigFromPreset('ielts')
+        return {
+          workspaceConfig: nextConfig,
+          showWordsDailySummary: nextConfig.enabledModules.words,
+          dashboardCardVisibility: {
+            ...state.dashboardCardVisibility,
+            'words-summary': nextConfig.enabledModules.words,
+          },
+        }
       }),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
@@ -200,6 +338,8 @@ export const useSettingsStore = create<SettingsStore>()(
           legacyVisibility,
         })
 
+        const workspaceConfig = normalizeWorkspaceConfig(persisted.workspaceConfig)
+
         return {
           ...currentState,
           ...persisted,
@@ -208,6 +348,7 @@ export const useSettingsStore = create<SettingsStore>()(
           showAiSuggestions: dashboardSettings.visibility['ai-suggestions'],
           dashboardCardOrder: dashboardSettings.order,
           dashboardCardVisibility: dashboardSettings.visibility,
+          workspaceConfig,
         }
       },
     }

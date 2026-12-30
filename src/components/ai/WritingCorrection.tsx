@@ -59,6 +59,19 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useAiArtifactStore } from '@/stores/aiArtifactStore'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import {
+  WRITING_EXAM_PRESETS,
+  convertBandToKaoyanScore,
+  decorateKaoyanPromptText,
+  getAvailableWritingExamIds,
+  getDefaultWritingExamId,
+  isKaoyanExamId,
+  isWritingExamId,
+  mapKaoyanTaskToWire,
+  type KaoyanTaskId,
+  type WritingExamId,
+} from '@/features/workspace/writingRubric'
 
 const WRITING_DRAFT_VERSION = 4 as const
 // Keep the existing storage key so a V2 editor draft can be migrated in place.
@@ -66,6 +79,8 @@ const WRITING_DRAFT_PREFIX = 'ielts-tracker:writingDraftV2'
 
 interface WritingDraftV4 {
   version: typeof WRITING_DRAFT_VERSION
+  examId?: WritingExamId
+  kaoyanTask?: KaoyanTaskId
   module: WritingModule
   task: WritingTask
   bookNumber: string
@@ -101,6 +116,8 @@ interface FeedbackPreview {
   submission: WritingSubmission
   feedback: WritingFeedbackV2
   overallBand: WritingBand | null
+  examId: WritingExamId
+  kaoyanTask: KaoyanTaskId
   snapshot: ReturnType<typeof buildWritingContextSnapshot>
   source: 'managed'
   runId?: string
@@ -114,6 +131,8 @@ interface FeedbackPreview {
 interface WritingTaskContext {
   submission: WritingSubmission
   snapshot: ReturnType<typeof buildWritingContextSnapshot>
+  examId: WritingExamId
+  kaoyanTask: KaoyanTaskId
 }
 
 type WorkspaceStatus = 'editing' | 'generating' | 'preview' | 'saving' | 'saved' | 'error'
@@ -216,6 +235,9 @@ function safeFilePart(value: string): string {
 }
 
 export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }: WritingCorrectionProps = {}) {
+  const workspaceConfig = useWorkspaceConfig()
+  const availableExamIds = getAvailableWritingExamIds(workspaceConfig)
+  const defaultExamId = getDefaultWritingExamId(workspaceConfig)
   const access = useAiArtifactAccess()
   const scopeKey = learnerAiTaskScopeKey(access)
   const taskKey = scopeKey
@@ -226,6 +248,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
   const saveWritingFeedback = useAiArtifactStore((state) => state.saveWritingFeedback)
   const { openAccountDialog } = useAccountDialog()
 
+  const [examId, setExamId] = useState<WritingExamId>(defaultExamId)
+  const [kaoyanTask, setKaoyanTask] = useState<KaoyanTaskId>('partB')
   const [module, setModule] = useState<WritingModule>('academic')
   const [task, setTask] = useState<WritingTask>('task2')
   const [bookNumber, setBookNumber] = useState('')
@@ -250,18 +274,26 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       : `${WRITING_DRAFT_PREFIX}:local`
   }, [access])
 
+  const isKaoyan = isKaoyanExamId(examId)
+  const activeKaoyanPreset = isKaoyan ? WRITING_EXAM_PRESETS[examId] : null
+  const activeKaoyanTaskMeta = activeKaoyanPreset?.tasks?.[kaoyanTask] ?? null
+  const effectiveDeepAnalysis = isKaoyan || deepAnalysis
   const wordCount = useMemo(() => countWritingWords(essayText), [essayText])
-  const minimumWords = task === 'task1' ? 150 : 250
+  const minimumWords = activeKaoyanTaskMeta
+    ? activeKaoyanTaskMeta.minWords
+    : (task === 'task1' ? 150 : 250)
   const belowMinimum = wordCount > 0 && wordCount < minimumWords
-  const needsTaskOneMaterial = module === 'academic' && task === 'task1'
+  const needsTaskOneMaterial = !isKaoyan && module === 'academic' && task === 'task1'
   const inputLocked = status === 'generating' || status === 'saving'
-  const quotaAction = managedAiQuotaActionState(quotaState, deepAnalysis ? 2 : 1)
-  const promptReady = deepAnalysis
+  const quotaAction = managedAiQuotaActionState(quotaState, effectiveDeepAnalysis ? 2 : 1)
+  const promptReady = effectiveDeepAnalysis
     ? promptInputMode === 'text' ? Boolean(promptText.trim()) : promptImage !== null
     : Boolean(bookNumber.trim() && testNumber.trim())
 
   useEffect(() => {
     setLoadedDraftStorageKey(null)
+    setExamId(defaultExamId)
+    setKaoyanTask('partB')
     setModule('academic')
     setTask('task2')
     setBookNumber('')
@@ -279,6 +311,10 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
     if (!draftStorageKey) return
     const draft = loadDraft(draftStorageKey)
     if (draft) {
+      if (isWritingExamId(draft.examId) && availableExamIds.includes(draft.examId)) {
+        setExamId(draft.examId)
+      }
+      if (draft.kaoyanTask === 'partA' || draft.kaoyanTask === 'partB') setKaoyanTask(draft.kaoyanTask)
       setModule(draft.module)
       setTask(draft.task)
       setBookNumber(draft.bookNumber)
@@ -289,12 +325,14 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       setEssayText(draft.essayText)
     }
     setLoadedDraftStorageKey(draftStorageKey)
-  }, [draftStorageKey])
+  }, [availableExamIds, defaultExamId, draftStorageKey])
 
   useEffect(() => {
     if (!draftStorageKey || loadedDraftStorageKey !== draftStorageKey || savedRecordId) return
     const draft: WritingDraftV4 = {
       version: WRITING_DRAFT_VERSION,
+      examId,
+      kaoyanTask,
       module,
       task,
       bookNumber,
@@ -311,7 +349,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       // The editor remains usable. A save error is shown only when the user
       // explicitly saves a generated report.
     }
-  }, [bookNumber, deepAnalysis, draftStorageKey, essayText, loadedDraftStorageKey, module, promptInputMode, promptText, savedRecordId, task, testNumber])
+  }, [bookNumber, deepAnalysis, draftStorageKey, essayText, examId, kaoyanTask, loadedDraftStorageKey, module, promptInputMode, promptText, savedRecordId, task, testNumber])
 
   useEffect(() => {
     onWorkspaceStateChange?.({
@@ -347,6 +385,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           submission: storedSubmission,
           feedback,
           overallBand: calculateWritingOverallBand(feedback),
+          examId: taskContext.examId ?? examId,
+          kaoyanTask: taskContext.kaoyanTask ?? kaoyanTask,
           snapshot: sanitizedSnapshot,
           source: result.source,
           runId: result.run?.runId,
@@ -383,7 +423,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
     })
     setStatus('error')
     if (taskKey) learnerAiTaskCoordinator.clearTerminalTask(taskKey)
-  }, [taskKey, writingTask])
+  }, [examId, kaoyanTask, taskKey, writingTask])
 
   const clearDraft = () => {
     if (!draftStorageKey) return
@@ -395,7 +435,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
   }
 
   const validateBeforeGenerate = (): string | null => {
-    if (deepAnalysis) {
+    if (effectiveDeepAnalysis) {
       if (promptInputMode === 'text' && !promptText.trim()) return '请填写完整写作题目。'
       if (promptInputMode === 'image' && !promptImage) return '请先上传一张清晰、完整的题目图片。'
       if (preparingImage) return '题目图片仍在处理中，请稍候。'
@@ -404,7 +444,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       if (!testNumber.trim()) return '请填写 Test。'
     }
     if (!essayText.trim()) return '请先粘贴或输入作文正文。'
-    if (!deepAnalysis) {
+    if (!effectiveDeepAnalysis) {
       const parsedBookNumber = Number(bookNumber)
       if (!Number.isInteger(parsedBookNumber) || parsedBookNumber < 1 || parsedBookNumber > 99) {
         return '剑雅书号请填写 1 到 99 的整数。'
@@ -428,8 +468,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       setError({
         message: quotaAction.reason === 'loading'
           ? '正在读取共享 AI 额度，请稍候。'
-          : deepAnalysis && quotaState.quota?.remainingRequests === 1
-            ? '带图片深度分析需要 2 个共享点数，当前只剩 1 点。你仍可改用文字题目。'
+          : effectiveDeepAnalysis && quotaState.quota?.remainingRequests === 1
+            ? '带图片/深度分析需要 2 个共享点数，当前只剩 1 点。你仍可改用文字题目。'
             : '本周期共享 AI 额度不足，请在重置后再试。',
         code: 'AI_QUOTA_UNAVAILABLE',
       })
@@ -443,12 +483,17 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       return
     }
 
+    const wireTarget = isKaoyan ? mapKaoyanTaskToWire(kaoyanTask) : { module, task }
+    const preparedPromptText = isKaoyan && promptInputMode === 'text'
+      ? decorateKaoyanPromptText(examId, kaoyanTask, promptText)
+      : promptText
+
     let submission: WritingSubmission
     try {
-      submission = deepAnalysis
+      submission = effectiveDeepAnalysis
         ? createWritingSubmissionV4({
-            module,
-            task,
+            module: wireTarget.module,
+            task: wireTarget.task,
             promptSource: promptInputMode === 'image' && promptImage
               ? {
                   kind: 'image',
@@ -456,7 +501,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
                   dataUrl: promptImage.dataUrl,
                   byteLength: promptImage.byteLength,
                 }
-              : { kind: 'text', text: promptText, origin: 'typed' },
+              : { kind: 'text', text: preparedPromptText, origin: 'typed' },
             essayText,
           })
         : createWritingSubmissionV3({
@@ -470,7 +515,10 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
             essayText,
           })
     } catch {
-      setError({ message: '请检查剑雅书号、Test 和作文内容后再试。', code: 'SUBMISSION_INVALID' })
+      setError({
+        message: isKaoyan ? '请检查题目与作文内容后再试。' : '请检查剑雅书号、Test 和作文内容后再试。',
+        code: 'SUBMISSION_INVALID',
+      })
       setStatus('error')
       return
     }
@@ -485,9 +533,11 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
       key: taskKey,
       purpose: 'writing_feedback',
       scopeKey,
-      label: deepAnalysis ? '写作深度分析' : '写作反馈',
+      label: isKaoyan
+        ? `${activeKaoyanPreset?.shortName ?? '考研'}写作批改`
+        : effectiveDeepAnalysis ? '写作深度分析' : '写作反馈',
       returnPath: '/exam/writing',
-      context: { submission, snapshot } satisfies WritingTaskContext,
+      context: { submission, snapshot, examId, kaoyanTask } satisfies WritingTaskContext,
       request: {
         purpose: 'writing_feedback',
         snapshot,
@@ -623,6 +673,23 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
             overallBand={preview.overallBand}
           />
 
+          {isKaoyanExamId(preview.examId) && (() => {
+            const preset = WRITING_EXAM_PRESETS[preview.examId]
+            const taskMeta = preset.tasks![preview.kaoyanTask]
+            const convertedScore = convertBandToKaoyanScore(preview.overallBand, taskMeta.maxScore)
+            return convertedScore === null ? null : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-foreground">{preset.name} · {taskMeta.label} 参考折算分</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">基于 AI 四维评估按比例折算，仅供参考。</p>
+                </div>
+                <span className="text-lg font-bold tabular-nums text-primary">
+                  {Number.isInteger(convertedScore) ? convertedScore : convertedScore.toFixed(1)} / {taskMeta.maxScore} 分
+                </span>
+              </div>
+            )
+          })()}
+
           <WritingRevisionCoach
             submission={preview.submission}
             feedback={preview.feedback}
@@ -670,7 +737,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           purpose="writing_feedback"
           active={quotaActive}
           pending={status === 'generating'}
-          costUnits={deepAnalysis ? 2 : 1}
+          costUnits={effectiveDeepAnalysis ? 2 : 1}
           onStateChange={setQuotaState}
           className="text-sm"
         />
@@ -692,28 +759,97 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           <div>
             <h3 className="text-base font-semibold text-foreground">本次作文</h3>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              {deepAnalysis ? '提供完整题目，生成更深入的论证、语言模式与重写报告。' : '选择题型，填入剑雅书号与 Test；无需再粘贴题目。'}
+              {isKaoyan
+                ? '粘贴真题文字或上传图画 / 图表图片，按考研写作标准生成诊断与参考折算分。'
+                : deepAnalysis
+                  ? '提供完整题目，生成更深入的论证、语言模式与重写报告。'
+                  : '选择题型，填入剑雅书号与 Test；无需再粘贴题目。'}
             </p>
           </div>
-          <Badge variant="outline" className="border-primary/25 bg-primary/5 text-sm font-medium text-primary">{deepAnalysis ? '深度分析' : '题目参考'}</Badge>
+          <Badge variant="outline" className="border-primary/25 bg-primary/5 text-sm font-medium text-primary">
+            {isKaoyan ? activeKaoyanPreset?.name : deepAnalysis ? '深度分析' : '题目参考'}
+          </Badge>
         </div>
-        <label className={cn(
-          'flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors',
-          deepAnalysis ? 'border-primary/30 bg-primary/[0.045]' : 'border-border/70 bg-background/70',
-          inputLocked && 'cursor-not-allowed opacity-60',
-        )}>
-          <Checkbox
-            checked={deepAnalysis}
-            disabled={inputLocked}
-            onCheckedChange={(checked) => setDeepAnalysis(checked === true)}
-            aria-label="启用深度分析"
-            className="mt-1"
-          />
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-foreground">启用深度分析</span>
-            <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">使用完整题目生成更深入的报告；带图片时每次消耗 2 个共享点数。</span>
-          </span>
-        </label>
+
+        {availableExamIds.length > 1 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-foreground">
+              {workspaceConfig.profileId === 'kaoyan' ? '考研科目' : '批改标准'}
+            </legend>
+            <div className={cn('grid gap-2', availableExamIds.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+              {availableExamIds.map((id) => {
+                const preset = WRITING_EXAM_PRESETS[id]
+                const isSelected = examId === id
+                return (
+                  <Button
+                    key={id}
+                    type="button"
+                    size="sm"
+                    variant={isSelected ? 'default' : 'outline'}
+                    disabled={inputLocked}
+                    aria-pressed={isSelected}
+                    onClick={() => setExamId(id)}
+                    className="text-xs sm:text-sm"
+                  >
+                    {workspaceConfig.profileId === 'kaoyan' ? preset.name : preset.shortName}
+                  </Button>
+                )
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        {!isKaoyan && (
+          <label className={cn(
+            'flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors',
+            deepAnalysis ? 'border-primary/30 bg-primary/[0.045]' : 'border-border/70 bg-background/70',
+            inputLocked && 'cursor-not-allowed opacity-60',
+          )}>
+            <Checkbox
+              checked={deepAnalysis}
+              disabled={inputLocked}
+              onCheckedChange={(checked) => setDeepAnalysis(checked === true)}
+              aria-label="启用深度分析"
+              className="mt-1"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-foreground">启用深度分析</span>
+              <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">使用完整题目生成更深入的报告；带图片时每次消耗 2 个共享点数。</span>
+            </span>
+          </label>
+        )}
+
+        {isKaoyan && activeKaoyanPreset?.tasks ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-foreground">写作任务</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {(['partA', 'partB'] as const).map((taskId) => {
+                const meta = activeKaoyanPreset.tasks![taskId]
+                const isSelected = kaoyanTask === taskId
+                return (
+                  <Button
+                    key={taskId}
+                    type="button"
+                    size="sm"
+                    variant={isSelected ? 'secondary' : 'outline'}
+                    disabled={inputLocked}
+                    aria-pressed={isSelected}
+                    onClick={() => setKaoyanTask(taskId)}
+                    className="justify-between"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <FileText className="size-4" aria-hidden="true" />
+                      {meta.label}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {meta.maxScore} 分 · {meta.minWords} 词
+                    </span>
+                  </Button>
+                )
+              })}
+            </div>
+          </fieldset>
+        ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-foreground">考试类型</legend>
@@ -762,7 +898,8 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
             </div>
           </fieldset>
         </div>
-        {!deepAnalysis ? <div className="grid grid-cols-2 gap-2.5">
+        )}
+        {!effectiveDeepAnalysis ? <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1.5">
             <Label htmlFor="writing-cambridge-book" className="text-sm">剑雅书号</Label>
             <Input
@@ -816,7 +953,11 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
                   maxLength={4_000}
                   rows={5}
                   className="min-h-28 resize-y text-sm leading-6"
-                  placeholder="粘贴完整题目；Academic Task 1 请尽量包含图表中的关键数据或说明…"
+                  placeholder={
+                    activeKaoyanTaskMeta
+                      ? activeKaoyanTaskMeta.promptPlaceholder
+                      : '粘贴完整题目；Academic Task 1 请尽量包含图表中的关键数据或说明…'
+                  }
                 />
                 <p className="text-xs text-muted-foreground">{promptText.length.toLocaleString()} / 4,000 字符</p>
               </div>
@@ -854,7 +995,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
             )}
           </div>
         )}
-        {!deepAnalysis && needsTaskOneMaterial && (
+        {!effectiveDeepAnalysis && needsTaskOneMaterial && (
           <div className="flex items-start gap-2 rounded-lg bg-amber-500/5 px-3 py-2.5 text-sm leading-6 text-amber-800 dark:text-amber-200">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>未提供原图，Task Achievement 仅供参考；本次会重点反馈语言、结构和表达。</p>
@@ -883,9 +1024,13 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
           placeholder="粘贴或输入你的英文作文…"
         />
         <p className={cn('text-sm leading-6', belowMinimum ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
-          {belowMinimum
-            ? `当前英文词数少于 IELTS ${task === 'task1' ? 'Task 1' : 'Task 2'} 的 ${minimumWords} 词最低要求；仍可批改，但报告会说明这一局限。`
-            : `IELTS ${task === 'task1' ? 'Task 1' : 'Task 2'} 建议不少于 ${minimumWords} 个英文词；中文不会计入英文词数。`}
+          {activeKaoyanPreset && activeKaoyanTaskMeta
+            ? belowMinimum
+              ? `当前英文词数少于${activeKaoyanPreset.name}${activeKaoyanTaskMeta.shortLabel}的 ${minimumWords} 词建议要求；仍可批改，但报告会说明这一局限。`
+              : `${activeKaoyanPreset.name}${activeKaoyanTaskMeta.shortLabel}建议不少于 ${minimumWords} 个英文词（满分 ${activeKaoyanTaskMeta.maxScore} 分）；中文不会计入英文词数。`
+            : belowMinimum
+              ? `当前英文词数少于 IELTS ${task === 'task1' ? 'Task 1' : 'Task 2'} 的 ${minimumWords} 词最低要求；仍可批改，但报告会说明这一局限。`
+              : `IELTS ${task === 'task1' ? 'Task 1' : 'Task 2'} 建议不少于 ${minimumWords} 个英文词；中文不会计入英文词数。`}
         </p>
         </section>
 
@@ -920,7 +1065,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
 
       <div className="rounded-xl border border-border/70 bg-card/95 p-3.5 sm:p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-5 text-muted-foreground">{deepAnalysis && promptInputMode === 'image' ? '题目图片与作文只用于本次分析，不保存原图。' : '题目与作文正文只用于本次批改。'}</p>
+          <p className="text-sm leading-5 text-muted-foreground">{effectiveDeepAnalysis && promptInputMode === 'image' ? '题目图片与作文只用于本次分析，不保存原图。' : '题目与作文正文只用于本次批改。'}</p>
           <Button
             type="button"
             onClick={handleGenerate}
@@ -928,7 +1073,7 @@ export function WritingCorrection({ onWorkspaceStateChange, quotaActive = true }
             className="w-full shrink-0 bg-subject-writing text-white hover:bg-subject-writing/90 sm:w-auto"
           >
             {status === 'error' ? <RefreshCcw className="size-4" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
-            {status === 'error' ? '重新生成' : deepAnalysis ? '生成深度分析' : '生成写作反馈'}
+            {status === 'error' ? '重新生成' : effectiveDeepAnalysis ? '生成深度批改' : '生成写作反馈'}
           </Button>
         </div>
       </div>

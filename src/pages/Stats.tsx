@@ -69,7 +69,6 @@ import { useAiArtifactStore } from '@/stores/aiArtifactStore'
 import { useAIPrivacyStore } from '@/stores/aiPrivacyStore'
 import { WEEKDAY_LABELS } from '@/lib/constants'
 import { addLocalDays, parseLocalDate } from '@/lib/localDate'
-import type { PracticeType } from '@/lib/types'
 import { createPortal } from 'react-dom'
 import { SafeAIContent } from '@/components/ai/SafeAIContent'
 import { LearningAnalysisContent } from '@/components/ai/StructuredAIContent'
@@ -83,6 +82,11 @@ import {
 import { useAuth } from '@/auth/authContext'
 import { useAccountDialog } from '@/components/account/accountDialogContext'
 import { SUBJECT_VISUALS } from '@/lib/subjectVisuals'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { decodeScoreFromStorage, getScoreScaleMeta } from '@/features/workspace/workspaceConfig'
+import { withWorkspaceAiContext } from '@/features/workspace/workspaceAiContext'
 import { cn } from '@/lib/utils'
 import {
   getActivityLevel,
@@ -104,13 +108,6 @@ const CHART_COLORS = {
     speaking: SUBJECT_VISUALS.speaking.chartColor,
   },
   pie: Array.from({ length: 8 }, (_, index) => `var(--chart-${index + 1})`),
-}
-
-const SKILL_LABELS: Record<PracticeType, string> = {
-  reading: '阅读',
-  listening: '听力',
-  writing: '写作',
-  speaking: '口语',
 }
 
 interface ReportContextMeta {
@@ -301,8 +298,18 @@ export default function Stats() {
   // --- Store 数据（使用 stable selector）---
   const streakData = useStreakStore((s) => s)
   const wordRecords = useWordStore((s) => s.records)
-  const practiceRecords = usePracticeStore((s) => s.records)
-  const timerRecords = useTimerStore((s) => s.records)
+  const workspaceConfig = useWorkspaceConfig()
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const rawPracticeRecords = usePracticeStore((s) => s.records)
+  const rawTimerRecords = useTimerStore((s) => s.records)
+  const practiceRecords = useMemo(
+    () => filterRecordsByProfile(rawPracticeRecords, 'practice_record', workspaceConfig.profileId, profileBuckets),
+    [rawPracticeRecords, workspaceConfig.profileId, profileBuckets],
+  )
+  const timerRecords = useMemo(
+    () => filterRecordsByProfile(rawTimerRecords, 'timer_record', workspaceConfig.profileId, profileBuckets),
+    [rawTimerRecords, workspaceConfig.profileId, profileBuckets],
+  )
   const planExecutions = usePlanStore((s) => s.executions)
   const includeDiaryExcerpts = useAIPrivacyStore((s) => s.includeDiaryExcerpts)
   const includePriorAIArtifacts = useAIPrivacyStore((s) => s.includePriorAIArtifacts)
@@ -481,7 +488,10 @@ export default function Stats() {
       request: {
         purpose: 'learning_analysis',
         snapshot,
-        userInput: '请分析我的当前学习数据，包括各科目练习情况、计划完成进度、连续打卡情况，并给出具体的学习建议。',
+        userInput: withWorkspaceAiContext(
+          '请分析我的当前学习数据，包括各科目练习情况、计划完成进度、连续打卡情况，并给出具体的学习建议。',
+          workspaceConfig,
+        ),
       },
       onSuccess: (result) => {
         if (!isLearningAnalysisV2(result.content)) {
@@ -613,13 +623,20 @@ export default function Stats() {
 
   const radarData = useMemo(
     () =>
-      analytics.subjectScores.map((point) => ({
-        ...point,
-        subject: SKILL_LABELS[point.type],
-        fullMark: 9,
-        color: CHART_COLORS.skill[point.type],
-      })),
-    [analytics.subjectScores],
+      analytics.subjectScores.map((point) => {
+        const scale = workspaceConfig.subjectScoreScales[point.type]
+        const scaleMeta = getScoreScaleMeta(scale)
+        const normalizedMax = scaleMeta.max > 0 ? scaleMeta.max : 9
+        const decodedScore = decodeScoreFromStorage(point.score, scale)
+        return {
+          ...point,
+          score: decodedScore ?? point.score,
+          subject: workspaceConfig.subjectLabels[point.type],
+          fullMark: normalizedMax,
+          color: CHART_COLORS.skill[point.type],
+        }
+      }),
+    [analytics.subjectScores, workspaceConfig.subjectLabels, workspaceConfig.subjectScoreScales],
   )
 
   const categoryPieData = useMemo(() => {

@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-30-writing-feedback-page",
+  "release": "2026-12-30-multi-workspace-and-update-notes",
   "Frontend": {
     "status": "changed",
-    "reason": "Convert AI Writing Correction from a modal dialog into a dedicated /exam/writing subpage on both mobile and desktop with an explicit exit button back to /exam?tab=writing, switch WritingCorrection action bars to normal document flow, and fix iOS safe-area top/bottom padding and in-header close button on the saved writing report viewer dialog."
+    "reason": "Ship multi-workspace presets (IELTS / Kaoyan / General) with compact dialog-based settings, new-user 2-step onboarding, Kaoyan EN1/EN2 AI writing feedback isolation, AI workspace context injection, multi-milestone countdowns, profileId record bucketing, 3s debounced workspace config cloud sync bridge, and collapsible release notes dropdown inside the PWA update dialog."
   },
   "Backend": {
-    "status": "reviewed-not-needed",
-    "reason": "Pure frontend route and layout change; no database schema, RPC, or Edge Function changes."
+    "status": "changed",
+    "reason": "Applied Supabase migration tracker_workspace_configs with RLS (select/insert/update scoped to auth.uid(), immutable server-managed tier, 16KB JSONB cap, trigger updated_at). Verified zero security advisories."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "No Lexi Control admin surface is touched."
+    "reason": "No Lexi Control admin surface is touched; all users launch on Free tier defaults."
   },
   "Deployment": {
     "status": "not-deployed",
-    "reason": "Tracker Cloudflare Pages deployment follows local verification and push."
+    "reason": "Cloudflare Pages direct upload deployment of dist/ to project ielts-tracker (branch main) follows local verification and push."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Tracker verify:release (verify:impact, typecheck, lint, vitest, production build and bundle verification) and verify-sw-contract.mjs executed locally."
+    "reason": "npm run verify:release (verify:impact, typecheck, lint, vitest, production env check, build, bundle check) executed locally prior to deployment."
   }
 }

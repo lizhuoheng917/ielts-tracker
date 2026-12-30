@@ -6,6 +6,7 @@ import { useStreakStore } from '@/stores/streakStore'
 import { useAchievementStore } from '@/stores/achievementStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useActivityLedgerStore } from '@/stores/activityLedgerStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 import { createActivityTransactionPlan } from '@/data/activityTransaction'
 import { commitActivityTransaction } from '@/data/activityTransactionRuntime'
 import { rebuildActivityLedger } from '@/data/activityLedgerBootstrap'
@@ -201,6 +202,13 @@ export const usePracticeStore = create<PracticeStore>()(
               await checkPracticeBadgesWithinCanonicalLock()
               return { status: 'applied', targetId: record.id } satisfies PracticeMutationResult
             })
+            if (result.status === 'applied' && result.targetId) {
+              useWorkspaceBucketStore.getState().assignBucket(
+                'practice_record',
+                result.targetId,
+                useSettingsStore.getState().workspaceConfig.profileId,
+              )
+            }
             announcePracticeRevision()
             return result
           } catch (error) {
@@ -313,7 +321,10 @@ export const usePracticeStore = create<PracticeStore>()(
               await checkPracticeBadgesWithinCanonicalLock()
               return { status: 'applied', targetId: id } satisfies PracticeMutationResult
             })
-            if (result.status === 'applied') announcePracticeRevision()
+            if (result.status === 'applied') {
+              useWorkspaceBucketStore.getState().removeBucket('practice_record', id)
+              announcePracticeRevision()
+            }
             return result
           } catch (error) {
             return failedMutation(error)

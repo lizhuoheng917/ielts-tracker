@@ -17,6 +17,8 @@ import { Badge } from '@/components/ui/badge'
 import { isLocalDate } from '@/lib/localDate'
 import { cn } from '@/lib/utils'
 import type { TrackerContentCloudMode } from '@/sync/trackerContentCloudPolicy'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 
 interface AIConfirmCardProps {
   draft: PlanCreateCommandDraft
@@ -27,15 +29,6 @@ interface AIConfirmCardProps {
   onCloudModeChange?: (mode: TrackerContentCloudMode) => void
   onConfirm: () => void
   onReject: () => void
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  reading: '阅读',
-  listening: '听力',
-  writing: '写作',
-  speaking: '口语',
-  vocabulary: '词汇',
-  general: '综合',
 }
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -89,6 +82,7 @@ export function AIConfirmCard({
   onConfirm,
   onReject,
 }: AIConfirmCardProps) {
+  const workspaceConfig = useWorkspaceConfig()
   const payload = draft.payload
   const completed = receipt?.status === 'applied' || receipt?.status === 'duplicate'
   const rejected = receipt?.status === 'rejected'
@@ -113,7 +107,7 @@ export function AIConfirmCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <h4 className="text-[15px] font-semibold leading-6">{payload.title}</h4>
             <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-              {CATEGORY_LABELS[payload.category] || '综合'}
+              {getWorkspaceSubjectLabel(workspaceConfig, payload.category)}
             </Badge>
           </div>
           <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">

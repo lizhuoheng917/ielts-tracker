@@ -18,6 +18,7 @@ import {
   type WritingSubmission,
 } from '@/ai/writingFeedback'
 import { Badge } from '@/components/ui/badge'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 
 const CATEGORY_LABELS: Record<DailySuggestionV2['actions'][number]['category'], string> = {
   vocabulary: '词汇',
@@ -85,6 +86,19 @@ function EvidenceAndLimitations({
 }
 
 export function DailySuggestionContent({ value }: { value: DailySuggestionV2 }) {
+  const workspaceConfig = useWorkspaceConfig()
+  const actionCategoryLabel = (category: DailySuggestionV2['actions'][number]['category']) => {
+    if (
+      category === 'reading'
+      || category === 'listening'
+      || category === 'writing'
+      || category === 'speaking'
+      || category === 'vocabulary'
+    ) {
+      return workspaceConfig.subjectLabels[category]
+    }
+    return CATEGORY_LABELS[category]
+  }
   return (
     <section className="space-y-3" aria-label="今日 AI 学习建议">
       <div>
@@ -122,7 +136,7 @@ export function DailySuggestionContent({ value }: { value: DailySuggestionV2 }) 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-sm font-medium text-foreground">{action.title}</p>
                   <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal">
-                    {CATEGORY_LABELS[action.category]}
+                    {actionCategoryLabel(action.category)}
                   </Badge>
                   <span className="text-[11px] text-muted-foreground">{action.estimatedMinutes} 分钟</span>
                 </div>
@@ -404,7 +418,7 @@ export function WritingFeedbackContent({
         <details className="mt-4 border-t border-primary/15 pt-3">
           <summary className="cursor-pointer text-sm font-medium text-foreground">查看评分说明与题目参考</summary>
           <div className="mt-3 space-y-3 text-sm leading-6 text-muted-foreground">
-            <p>基于公开评分标准的学习估分，不是 IELTS 官方成绩。</p>
+            <p>基于公开评分标准的学习估分，不是考试官方成绩。</p>
             {automaticReference ? (
               <div>
                 <p className="font-medium text-foreground">题目引用</p>

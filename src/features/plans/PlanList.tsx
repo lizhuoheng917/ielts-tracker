@@ -25,8 +25,9 @@ import {
 import {
   FREQUENCY_LABELS,
   getCategoryBadgeClass,
-  getCategoryLabel,
 } from './planConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 
 export interface PlanListProps {
   plans: StudyPlan[]
@@ -53,13 +54,14 @@ export function PlanList({
   onEdit,
   onDelete,
 }: PlanListProps) {
+  const workspaceConfig = useWorkspaceConfig()
   if (plans.length === 0) {
     if (!hasAnyPlans) {
       return (
         <EmptyState
           scene="plans"
           title="还没有创建学习计划"
-          description="创建第一个学习计划，让每天的雅思备考更有条理"
+          description="创建第一个学习计划，让每天的备考安排更有条理"
           action={(
             <Button type="button" onClick={onAdd}>
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -128,7 +130,7 @@ export function PlanList({
                 </td>
                 <td className="px-4 py-3">
                   <Badge variant="outline" className={cn('max-w-full text-xs', getCategoryBadgeClass(plan.category))}>
-                    <span className="truncate">{getCategoryLabel(plan.category)}</span>
+                    <span className="truncate">{getWorkspaceSubjectLabel(workspaceConfig, plan.category)}</span>
                   </Badge>
                 </td>
                 <td className="px-4 py-3">
@@ -252,7 +254,7 @@ export function PlanList({
 
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline" className={cn('text-xs', getCategoryBadgeClass(plan.category))}>
-                  {getCategoryLabel(plan.category)}
+                  {getWorkspaceSubjectLabel(workspaceConfig, plan.category)}
                 </Badge>
                 <span>{FREQUENCY_LABELS[getPlanFrequency(plan)]}</span>
                 <span>{formatPlanSchedule(plan)}</span>

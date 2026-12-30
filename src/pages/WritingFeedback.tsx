@@ -20,9 +20,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-const RETURN_TO_EXAM_WRITING = '/exam?tab=writing'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { getWritingFeedbackTabType } from '@/features/workspace/writingRubric'
 
 export default function WritingFeedback() {
+  const workspaceConfig = useWorkspaceConfig()
+  const returnToExamPath = `/exam?tab=${getWritingFeedbackTabType(workspaceConfig)}`
   const navigate = useNavigate()
   const artifactAccess = useAiArtifactAccess()
   const scopeKey = learnerAiTaskScopeKey(artifactAccess)
@@ -47,7 +50,7 @@ export default function WritingFeedback() {
       setExitConfirmOpen(true)
       return
     }
-    navigate(RETURN_TO_EXAM_WRITING)
+    navigate(returnToExamPath)
   }
 
   return (
@@ -60,10 +63,18 @@ export default function WritingFeedback() {
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-2xl">
             <Sparkles className="size-5 text-amber-500" aria-hidden="true" />
-            IELTS 写作反馈
+            {workspaceConfig.profileId === 'ielts'
+              ? 'IELTS 写作反馈'
+              : workspaceConfig.profileId === 'kaoyan'
+                ? '考研英语写作批改'
+                : 'AI 写作批改'}
           </h1>
           <p className="text-sm leading-6 text-muted-foreground">
-            提供题目信息与作文；深度分析会逐项核对具体题目要求。
+            {workspaceConfig.profileId === 'ielts'
+              ? '提供题目信息与作文；深度分析会逐项核对具体题目要求。'
+              : workspaceConfig.profileId === 'kaoyan'
+                ? '支持考研英语一 / 英语二大小作文批改，提供逐项诊断、参考折算分与逐句润色。'
+                : '选择考试标准并提交题目与作文，获取逐项诊断与逐句润色。'}
           </p>
         </div>
       </header>
@@ -92,7 +103,7 @@ export default function WritingFeedback() {
                 setExitConfirmOpen(false)
                 if (writingTaskKey) learnerAiTaskCoordinator.clearTerminalTask(writingTaskKey)
                 setWritingWorkspaceState({ generating: false, hasUnsavedResult: false })
-                navigate(RETURN_TO_EXAM_WRITING)
+                navigate(returnToExamPath)
               }}
             >
               放弃并返回

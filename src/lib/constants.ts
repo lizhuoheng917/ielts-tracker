@@ -4,6 +4,7 @@ import {
   DEFAULT_DASHBOARD_CARD_ORDER,
   DEFAULT_DASHBOARD_CARD_VISIBILITY,
 } from '@/features/dashboard/dashboardLayout'
+import { createWorkspaceConfigFromPreset } from '@/features/workspace/workspaceConfig'
 
 // ===== 单词分类预设 =====
 export const DEFAULT_WORD_CATEGORIES = [
@@ -41,16 +42,16 @@ export const MOOD_OPTIONS = [
 
 // ===== 等级定义 =====
 export const LEVELS: Level[] = [
-  { level: 1, name: '雅思新手', requiredXP: 0 },
-  { level: 2, name: '词汇萌新', requiredXP: 100 },
-  { level: 3, name: '听力入门', requiredXP: 300 },
-  { level: 4, name: '阅读探索', requiredXP: 600 },
-  { level: 5, name: '写作练习生', requiredXP: 1000 },
-  { level: 6, name: '口语达人', requiredXP: 1500 },
-  { level: 7, name: '雅思战士', requiredXP: 2200 },
+  { level: 1, name: '学习新手', requiredXP: 0 },
+  { level: 2, name: '专注萌新', requiredXP: 100 },
+  { level: 3, name: '计划入门', requiredXP: 300 },
+  { level: 4, name: '探索学徒', requiredXP: 600 },
+  { level: 5, name: '自律练习生', requiredXP: 1000 },
+  { level: 6, name: '进度达人', requiredXP: 1500 },
+  { level: 7, name: '进阶学者', requiredXP: 2200 },
   { level: 8, name: '备考骑士', requiredXP: 3000 },
   { level: 9, name: '冲刺王者', requiredXP: 4000 },
-  { level: 10, name: '雅思大师', requiredXP: 5500 },
+  { level: 10, name: '学习大师', requiredXP: 5500 },
 ]
 
 // ===== 成就徽章定义 =====
@@ -60,11 +61,11 @@ export const BADGES: Achievement[] = [
   { id: 'streak-30', name: '连续30天', description: '连续打卡30天', icon: '🔥🔥', condition: 'streak-30' },
   { id: 'words-100', name: '百词达人', description: '累计背诵100个单词', icon: '📚', condition: 'words-100' },
   { id: 'words-1000', name: '千词王者', description: '累计背诵1000个单词', icon: '📖', condition: 'words-1000' },
-  { id: 'first-writing', name: '写作先锋', description: '完成第一次写作练习', icon: '✍️', condition: 'first-writing' },
-  { id: 'first-speaking', name: '口语挑战者', description: '完成第一次口语练习', icon: '🎙️', condition: 'first-speaking' },
+  { id: 'first-writing', name: '专项进阶', description: '完成第一次核心专项练习', icon: '✍️', condition: 'first-writing' },
+  { id: 'first-speaking', name: '实战挑战者', description: '完成第一次实战或综合练习', icon: '🎙️', condition: 'first-speaking' },
   { id: 'stats-viewer', name: '数据分析师', description: '查看统计页面10次', icon: '📊', condition: 'stats-viewer' },
   { id: 'diary-7', name: '日记达人', description: '写满7篇学习日记', icon: '📝', condition: 'diary-7' },
-  { id: 'all-practice', name: '全科覆盖', description: '听说读写四科都至少练习过', icon: '⭐', condition: 'all-practice' },
+  { id: 'all-practice', name: '全科覆盖', description: '全部核心科目都至少练习过', icon: '⭐', condition: 'all-practice' },
   { id: 'week-champion', name: '周冠军', description: '一周内全部计划完成', icon: '🏆', condition: 'week-champion' },
   { id: 'monthly-star', name: '月度之星', description: '一个月内计划完成率>90%', icon: '💎', condition: 'monthly-star' },
 ]
@@ -97,6 +98,7 @@ export const DEFAULT_SETTINGS = {
   showWordsDailySummary: true,
   dashboardCardOrder: [...DEFAULT_DASHBOARD_CARD_ORDER],
   dashboardCardVisibility: { ...DEFAULT_DASHBOARD_CARD_VISIBILITY },
+  workspaceConfig: createWorkspaceConfigFromPreset('ielts'),
 }
 
 // ===== 默认连续打卡数据 =====

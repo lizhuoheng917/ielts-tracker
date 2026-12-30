@@ -3,7 +3,12 @@ import { format } from 'date-fns'
 import type { PracticeRecord, PracticeType } from '@/lib/types'
 import { PRACTICE_TYPE_OPTIONS } from '@/lib/constants'
 import { usePracticeStore } from '@/stores/practiceStore'
-import { normalizeIeltsScore } from '@/lib/practiceRecordView'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import {
+  decodeScoreFromStorage,
+  encodeScoreForStorage,
+  getScoreScaleMeta,
+} from '@/features/workspace/workspaceConfig'
 import {
   setTrackerContentCloudLocation,
   trackerContentCloudMode,
@@ -31,7 +36,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { IeltsScoreSlider } from './IeltsScoreSlider'
-import { TYPE_COLOR_MAP, TYPE_LABEL_MAP } from './practiceHelpers'
+import { TYPE_COLOR_MAP } from './practiceHelpers'
 
 // ===== 表单弹窗 =====
 export function PracticeFormDialog({
@@ -47,10 +52,13 @@ export function PracticeFormDialog({
 }) {
   const addRecord = usePracticeStore((s) => s.addRecord)
   const updateRecord = usePracticeStore((s) => s.updateRecord)
+  const workspaceConfig = useWorkspaceConfig()
 
   const isEdit = editRecord !== null
 
   const [type, setType] = useState<PracticeType>(defaultType)
+  const activeScale = workspaceConfig.subjectScoreScales[type]
+  const activeScaleMeta = getScoreScaleMeta(activeScale)
   const [date, setDate] = useState('')
   const [topic, setTopic] = useState('')
   const [duration, setDuration] = useState('')
@@ -65,11 +73,12 @@ export function PracticeFormDialog({
   useEffect(() => {
     if (open) {
       if (isEdit && editRecord) {
+        const editScale = workspaceConfig.subjectScoreScales[editRecord.type]
         setType(editRecord.type)
         setDate(editRecord.date)
         setTopic(editRecord.topic ?? '')
         setDuration(String(editRecord.duration))
-        setScore(editRecord.score ?? 0)
+        setScore(decodeScoreFromStorage(editRecord.score, editScale) ?? 0)
         setNote(editRecord.note ?? '')
         setCloudMode(trackerContentCloudMode({ entityKind: 'practice_record', entityId: editRecord.id }))
       } else {
@@ -82,7 +91,7 @@ export function PracticeFormDialog({
         setCloudMode('local')
       }
     }
-  }, [open, isEdit, editRecord, defaultType])
+  }, [open, isEdit, editRecord, defaultType, workspaceConfig.subjectScoreScales])
 
   const handleSubmit = async () => {
     if (submittingRef.current) return
@@ -94,7 +103,7 @@ export function PracticeFormDialog({
       date,
       topic: topic.trim() || undefined,
       duration: durationNum,
-      score: normalizeIeltsScore(score),
+      score: encodeScoreForStorage(score, activeScale),
       note: note.trim() || undefined,
     }
 
@@ -165,22 +174,26 @@ export function PracticeFormDialog({
                 className="h-8 px-2.5 flex items-center rounded-lg border border-input text-sm font-medium"
                 style={{ color: TYPE_COLOR_MAP[type] }}
               >
-                {TYPE_LABEL_MAP[type]}
+                {workspaceConfig.subjectLabels[type]}
               </div>
             ) : (
               <Select
                 value={type}
-                onValueChange={(v) => setType(v as PracticeType)}
+                onValueChange={(v) => {
+                  const nextType = v as PracticeType
+                  setType(nextType)
+                  setScore(0)
+                }}
               >
                 <SelectTrigger id={`${formId}-subject`} className="w-full">
                   <SelectValue>
-                    {(value) => TYPE_LABEL_MAP[value as PracticeType] ?? '选择科目'}
+                    {(value) => (value ? workspaceConfig.subjectLabels[value as PracticeType] : '选择科目')}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {PRACTICE_TYPE_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
-                      <span style={{ color: opt.color }}>{opt.label}</span>
+                      <span style={{ color: opt.color }}>{workspaceConfig.subjectLabels[opt.value]}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -223,11 +236,31 @@ export function PracticeFormDialog({
             />
           </div>
 
-          {/* 评分：滑轴选择雅思分数 */}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${formId}-score`}>雅思分数</Label>
-            <IeltsScoreSlider id={`${formId}-score`} value={score} onChange={setScore} />
-          </div>
+          {/* 评分：按当前科目的评分制动态渲染 */}
+          {activeScale !== 'none' && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${formId}-score`}>
+                {activeScale === 'band9' ? '雅思分数' : `分数（满分 ${activeScaleMeta.max} 分，可选）`}
+              </Label>
+              {activeScale === 'band9' ? (
+                <IeltsScoreSlider id={`${formId}-score`} value={score} onChange={setScore} />
+              ) : (
+                <Input
+                  id={`${formId}-score`}
+                  type="number"
+                  min={0}
+                  max={activeScaleMeta.max}
+                  step={0.5}
+                  placeholder={`0 – ${activeScaleMeta.max}（留空为未评分）`}
+                  value={score > 0 ? score : ''}
+                  onChange={(e) => {
+                    const parsed = Number.parseFloat(e.target.value)
+                    setScore(Number.isFinite(parsed) && parsed > 0 ? Math.min(activeScaleMeta.max, parsed) : 0)
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {/* 备注 */}
           <div className="flex flex-col gap-1.5">

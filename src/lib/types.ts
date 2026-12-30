@@ -121,6 +121,7 @@ export interface Settings {
   showWordsDailySummary: boolean // 是否在主页显示 Words 词汇学习摘要
   dashboardCardOrder: import('@/features/dashboard/dashboardLayout').DashboardCardId[]
   dashboardCardVisibility: import('@/features/dashboard/dashboardLayout').DashboardCardVisibility
+  workspaceConfig: import('@/features/workspace/workspaceConfig').WorkspaceConfig
   theme: 'light' | 'dark' | 'system'
   lastCheckinDate?: string // YYYY-MM-DD
 }

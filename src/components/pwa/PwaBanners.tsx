@@ -1,7 +1,9 @@
-import { Download, RefreshCw, WifiOff } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, Download, RefreshCw, WifiOff } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   applyTrackerPwaUpdate,
   dismissTrackerPwaInstall,
@@ -84,8 +86,14 @@ export function PwaInstallCard() {
 }
 
 export function PwaUpdateBanner() {
-  const { updateAvailable, updateDismissed } = useTrackerPwaRuntime()
+  const {
+    updateAvailable,
+    updateDismissed,
+    updateVersionLabel,
+    updateNotes,
+  } = useTrackerPwaRuntime()
   const timerStatus = useTimerStore((state) => state.status)
+  const [notesExpanded, setNotesExpanded] = useState(false)
   if (!updateAvailable || updateDismissed || timerStatus === 'running') return null
 
   return (
@@ -106,16 +114,56 @@ export function PwaUpdateBanner() {
           >
             <RefreshCw className="size-5" />
           </span>
-          <div className="min-w-0">
-            <h2 id="tracker-pwa-update-title" className="text-base font-semibold leading-6 text-foreground">
-              发现新版本
-            </h2>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="tracker-pwa-update-title" className="text-base font-semibold leading-6 text-foreground">
+                发现新版本
+              </h2>
+              {updateVersionLabel && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  v{updateVersionLabel}
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               应用已发布更新，点击刷新即可立即使用最新版本。
             </p>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
+
+        <div className="mt-3.5 rounded-xl border border-border/80 bg-muted/25">
+          <button
+            type="button"
+            aria-expanded={notesExpanded}
+            aria-controls="tracker-pwa-update-notes"
+            onClick={() => setNotesExpanded((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted/50 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>查看本次更新内容{updateNotes.length > 0 ? `（${updateNotes.length} 项）` : ''}</span>
+            <ChevronDown
+              className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-200', notesExpanded && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </button>
+          {notesExpanded && (
+            <div
+              id="tracker-pwa-update-notes"
+              className="max-h-40 overflow-y-auto border-t border-border/70 px-3 py-2.5 text-xs leading-5 text-muted-foreground"
+            >
+              {updateNotes.length > 0 ? (
+                <ul className="space-y-1.5 list-disc pl-4">
+                  {updateNotes.map((note, index) => (
+                    <li key={`${index}-${note}`}>{note}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>本次包含体验优化与稳定性修复，刷新后即可立即生效。</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Button
             type="button"
             variant="outline"

@@ -31,11 +31,21 @@ import {
   SORT_LABELS,
   SUBJECT_CONFIG,
 } from './timerConstants'
+import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
 
 // ===== 练习记录列表 =====
 export function RecordList({ onAdd }: { onAdd: () => void }) {
-  const records = useTimerStore((s) => s.records)
+  const rawRecords = useTimerStore((s) => s.records)
   const deleteRecord = useTimerStore((s) => s.deleteRecord)
+  const workspaceConfig = useWorkspaceConfig()
+  const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
+  const records = useMemo(
+    () => filterRecordsByProfile(rawRecords, 'timer_record', workspaceConfig.profileId, profileBuckets),
+    [rawRecords, workspaceConfig.profileId, profileBuckets],
+  )
+  const subjectLabel = (subject: TimerSubject) => workspaceConfig.subjectLabels[subject]
 
   const [searchQuery, setSearchQuery] = useState('')
   const [subjectFilter, setSubjectFilter] = useState<TimerSubject | 'all'>('all')
@@ -172,13 +182,13 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                 >
                   <SelectTrigger id="timer-subject-filter" className="w-full">
                     <SelectValue>
-                      {subjectFilter === 'all' ? '全部科目' : SUBJECT_CONFIG[subjectFilter].label}
+                      {subjectFilter === 'all' ? '全部科目' : subjectLabel(subjectFilter)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全部科目</SelectItem>
                     {(Object.keys(SUBJECT_CONFIG) as TimerSubject[]).map((subject) => (
-                      <SelectItem key={subject} value={subject}>{SUBJECT_CONFIG[subject].label}</SelectItem>
+                      <SelectItem key={subject} value={subject}>{subjectLabel(subject)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -307,7 +317,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                         <td className="px-4 py-3">
                           <Badge variant="outline" className={cn('gap-1 border text-xs font-medium', config.badgeClass)}>
                             {config.icon}
-                            {config.label}
+                            {subjectLabel(record.subject)}
                           </Badge>
                         </td>
                         <td className={cn('whitespace-nowrap px-4 py-3 font-semibold tabular-nums', SUBJECT_VISUALS[record.subject].textClass)}>
@@ -324,7 +334,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                               size="icon-sm"
                               onClick={() => handleEdit(record)}
                               className="h-8 w-8"
-                              aria-label={`编辑 ${record.date} ${config.label}计时记录`}
+                              aria-label={`编辑 ${record.date} ${subjectLabel(record.subject)}计时记录`}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -334,7 +344,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                               size="icon-sm"
                               onClick={() => handleDeleteClick(record)}
                               className="h-8 w-8"
-                              aria-label={`删除 ${record.date} ${config.label}计时记录`}
+                              aria-label={`删除 ${record.date} ${subjectLabel(record.subject)}计时记录`}
                             >
                               <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                             </Button>
@@ -376,7 +386,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(record)}
-                          aria-label={`编辑 ${record.date} ${config.label}计时记录`}
+                          aria-label={`编辑 ${record.date} ${subjectLabel(record.subject)}计时记录`}
                         >
                           <Pencil className="size-3.5" aria-hidden="true" />
                           编辑
@@ -386,7 +396,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteClick(record)}
-                          aria-label={`删除 ${record.date} ${config.label}计时记录`}
+                          aria-label={`删除 ${record.date} ${subjectLabel(record.subject)}计时记录`}
                         >
                           <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                           删除
@@ -422,7 +432,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         onConfirm={handleDeleteConfirm}
-        recordTitle={deleteTarget ? `${SUBJECT_CONFIG[deleteTarget.subject].label} ${deleteTarget.date}` : '该条记录'}
+        recordTitle={deleteTarget ? `${subjectLabel(deleteTarget.subject)} ${deleteTarget.date}` : '该条记录'}
         pending={isDeleting}
       />
     </>

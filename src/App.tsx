@@ -6,6 +6,8 @@ import { appRoutes, WritingFeedbackPage } from '@/app/navigation'
 import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { TrackerShadowSyncBridge } from '@/components/sync/TrackerShadowSyncBridge'
+import { WorkspaceConfigSyncBridge } from '@/features/workspace/WorkspaceConfigSyncBridge'
+import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider'
 import { useAuth } from '@/auth/authContext'
 import { authModeForPath, safeAuthReturnPath } from '@/auth/authRouting'
 import { shouldHandleTrackerEmailConfirmation } from '@/auth/emailConfirmation'
@@ -47,9 +49,10 @@ function ThemeHandler() {
 
 function TrackerWorkspace() {
   return (
-    <>
+    <OnboardingProvider>
       <AiArtifactAccessBridge />
       <TrackerShadowSyncBridge />
+      <WorkspaceConfigSyncBridge />
       <Routes>
         <Route element={<Layout />}>
           {appRoutes.map(({ path, Page }) => (
@@ -59,7 +62,7 @@ function TrackerWorkspace() {
           <Route path="*" element={<NotFoundRoute />} />
         </Route>
       </Routes>
-    </>
+    </OnboardingProvider>
   )
 }
 
