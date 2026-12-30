@@ -53,6 +53,15 @@ export function filterRecordsByProfile<T extends { id: string }>(
   )
 }
 
+export function filterPlanExecutionsByProfile<T extends { planId: string }>(
+  executions: readonly T[],
+  allowedPlans: readonly { id: string }[],
+): T[] {
+  if (allowedPlans.length === 0) return []
+  const allowedIds = new Set(allowedPlans.map((plan) => plan.id))
+  return executions.filter((execution) => allowedIds.has(execution.planId))
+}
+
 export function summarizeProfileBuckets<T extends { id: string }>(
   records: readonly T[],
   entityKind: WorkspaceBucketEntityKind,

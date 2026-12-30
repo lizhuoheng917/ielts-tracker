@@ -84,7 +84,7 @@ import { useAccountDialog } from '@/components/account/accountDialogContext'
 import { SUBJECT_VISUALS } from '@/lib/subjectVisuals'
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
-import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { filterPlanExecutionsByProfile, filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
 import { decodeScoreFromStorage, getScoreScaleMeta } from '@/features/workspace/workspaceConfig'
 import { withWorkspaceAiContext } from '@/features/workspace/workspaceAiContext'
 import { cn } from '@/lib/utils'
@@ -162,7 +162,7 @@ function CustomTooltip({
   label?: string
   bgColor?: string
   borderColor?: string
-  valueFormatter?: (value: number, name: string) => string
+  valueFormatter?: (value: number, name: string, label?: string) => string
 }) {
   if (!active || !payload?.length) return null
   return (
@@ -175,7 +175,7 @@ function CustomTooltip({
         <p key={i} className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
           <span className="text-muted-foreground">{item.name}:</span>
-          <span className="font-medium tabular-nums">{valueFormatter(item.value, item.name)}</span>
+          <span className="font-medium tabular-nums">{valueFormatter(item.value, item.name, label)}</span>
         </p>
       ))}
     </div>
@@ -302,6 +302,8 @@ export default function Stats() {
   const profileBuckets = useWorkspaceBucketStore((s) => s.buckets)
   const rawPracticeRecords = usePracticeStore((s) => s.records)
   const rawTimerRecords = useTimerStore((s) => s.records)
+  const rawPlans = usePlanStore((s) => s.plans)
+  const rawPlanExecutions = usePlanStore((s) => s.executions)
   const practiceRecords = useMemo(
     () => filterRecordsByProfile(rawPracticeRecords, 'practice_record', workspaceConfig.profileId, profileBuckets),
     [rawPracticeRecords, workspaceConfig.profileId, profileBuckets],
@@ -310,7 +312,14 @@ export default function Stats() {
     () => filterRecordsByProfile(rawTimerRecords, 'timer_record', workspaceConfig.profileId, profileBuckets),
     [rawTimerRecords, workspaceConfig.profileId, profileBuckets],
   )
-  const planExecutions = usePlanStore((s) => s.executions)
+  const profilePlans = useMemo(
+    () => filterRecordsByProfile(rawPlans, 'study_plan', workspaceConfig.profileId, profileBuckets),
+    [rawPlans, workspaceConfig.profileId, profileBuckets],
+  )
+  const planExecutions = useMemo(
+    () => filterPlanExecutionsByProfile(rawPlanExecutions, profilePlans),
+    [rawPlanExecutions, profilePlans],
+  )
   const includeDiaryExcerpts = useAIPrivacyStore((s) => s.includeDiaryExcerpts)
   const includePriorAIArtifacts = useAIPrivacyStore((s) => s.includePriorAIArtifacts)
   const [rangeDays, setRangeDays] = useState<StatsRangeDays>(30)
@@ -627,10 +636,14 @@ export default function Stats() {
         const scale = workspaceConfig.subjectScoreScales[point.type]
         const scaleMeta = getScoreScaleMeta(scale)
         const normalizedMax = scaleMeta.max > 0 ? scaleMeta.max : 9
-        const decodedScore = decodeScoreFromStorage(point.score, scale)
+        const decodedScore = decodeScoreFromStorage(point.score, scale) ?? point.score
+        const normalizedPercent = point.scoredRecordCount > 0 && normalizedMax > 0
+          ? Math.min(100, Math.max(0, (decodedScore / normalizedMax) * 100))
+          : 0
         return {
           ...point,
-          score: decodedScore ?? point.score,
+          score: decodedScore,
+          normalizedPercent,
           subject: workspaceConfig.subjectLabels[point.type],
           fullMark: normalizedMax,
           color: CHART_COLORS.skill[point.type],
@@ -985,7 +998,7 @@ export default function Stats() {
           legendItems={radarData.map((point) => ({
             label: point.subject,
             color: point.color,
-            value: point.scoredRecordCount > 0 ? `${point.score.toFixed(1)} 分` : '—',
+            value: point.scoredRecordCount > 0 ? `${point.score.toFixed(1)}/${point.fullMark} 分` : '—',
           }))}
           emptyState={{
             scene: 'radarChart',
@@ -1000,10 +1013,10 @@ export default function Stats() {
                 dataKey="subject"
                 tick={{ fontSize: 12, fill: chartColors.label, fontWeight: 500 }}
               />
-              <PolarRadiusAxis angle={90} domain={[0, 9]} tick={false} axisLine={false} />
+              <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
               <Radar
-                name="平均分"
-                dataKey="score"
+                name="得分率"
+                dataKey="normalizedPercent"
                 stroke={CHART_COLORS.primary}
                 fill={CHART_COLORS.primaryLight}
                 fillOpacity={0.4}
@@ -1015,7 +1028,12 @@ export default function Stats() {
                   <CustomTooltip
                     bgColor={chartColors.tooltipBg}
                     borderColor={chartColors.tooltipBorder}
-                    valueFormatter={(value) => `${value.toFixed(1)} 分`}
+                    valueFormatter={(value, _name, label) => {
+                      const matched = radarData.find((item) => item.subject === label)
+                      if (!matched) return `${value.toFixed(0)}%`
+                      if (matched.scoredRecordCount <= 0) return '暂无评分'
+                      return `${matched.score.toFixed(1)} / ${matched.fullMark} 分（${Math.round(matched.normalizedPercent)}%）`
+                    }}
                   />
                 )}
               />

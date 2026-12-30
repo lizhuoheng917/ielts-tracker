@@ -285,4 +285,34 @@ describe('plan store AI command transaction', () => {
     expect(storeModule.usePlanStore.getState().plans).toHaveLength(0)
     expect(storeModule.usePlanStore.getState().aiCommandReceipts).toHaveLength(0)
   })
+
+  it('assigns active profile bucket to confirmed AI plan drafts and new vocabulary plans', async () => {
+    const { useSettingsStore } = await import('./settingsStore')
+    const { useWorkspaceBucketStore } = await import('@/features/workspace/workspaceBucketStore')
+    useWorkspaceBucketStore.getState().clearBuckets()
+    useSettingsStore.getState().applyWorkspacePreset('kaoyan')
+
+    const aiDraft = draft({
+      draftId: '123e4567-e89b-42d3-a456-426614174299',
+      idempotencyKey: 'tracker-plan-create:123e4567-e89b-42d3-a456-426614174299',
+    })
+    const receipt = await storeModule.usePlanStore.getState().applyConfirmedAiPlanDraft(aiDraft, {
+      routeMode: 'managed',
+      accountScopeId: 'managed:user-1',
+      now: new Date('2026-08-02T01:00:00.000Z'),
+    })
+    expect(receipt).toMatchObject({ status: 'applied', targetId: aiDraft.draftId })
+    expect(useWorkspaceBucketStore.getState().buckets[`study_plan:${aiDraft.draftId}`]).toBe('kaoyan')
+
+    const vocabResult = await storeModule.usePlanStore.getState().upsertVocabularyPlan({
+      title: '考研词汇计划',
+      frequency: 'once',
+      scheduledDate: '2026-08-14',
+      targetCount: 30,
+      targetDuration: 25,
+      isActive: true,
+    })
+    expect(vocabResult.status).toBe('applied')
+    expect(useWorkspaceBucketStore.getState().buckets[`study_plan:${vocabResult.targetId}`]).toBe('kaoyan')
+  })
 })

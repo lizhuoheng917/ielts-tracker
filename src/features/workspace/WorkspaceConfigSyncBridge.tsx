@@ -14,20 +14,22 @@ import {
   type WorkspaceConfigSyncEnvelopeV1,
 } from './workspaceSyncAdapter'
 
-const UPDATED_AT_STORAGE_KEY = `${STORAGE_PREFIX}:workspaceConfigUpdatedAt`
+function updatedAtStorageKey(userId: string): string {
+  return `${STORAGE_PREFIX}:workspaceConfigUpdatedAt:${userId}`
+}
 
-function readLocalUpdatedAt(): string | null {
+function readLocalUpdatedAt(userId: string): string | null {
   try {
-    const raw = localStorage.getItem(UPDATED_AT_STORAGE_KEY)
+    const raw = localStorage.getItem(updatedAtStorageKey(userId))
     return raw && Number.isFinite(Date.parse(raw)) ? raw : null
   } catch {
     return null
   }
 }
 
-function writeLocalUpdatedAt(timestamp: string): void {
+function writeLocalUpdatedAt(userId: string, timestamp: string): void {
   try {
-    localStorage.setItem(UPDATED_AT_STORAGE_KEY, timestamp)
+    localStorage.setItem(updatedAtStorageKey(userId), timestamp)
   } catch {
     // Non-fatal; sync stays best-effort.
   }
@@ -50,7 +52,7 @@ async function pushWorkspaceConfig(
   envelope: WorkspaceConfigSyncEnvelopeV1,
 ): Promise<void> {
   if (!supabase) return
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('tracker_workspace_configs')
     .upsert(
       {
@@ -61,11 +63,16 @@ async function pushWorkspaceConfig(
       },
       { onConflict: 'user_id' },
     )
+    .select('updated_at')
+    .maybeSingle()
   if (error) {
     console.warn(`[workspace-config-sync] upload skipped: ${error.message}`)
     return
   }
-  writeLocalUpdatedAt(envelope.updatedAt)
+  const authoritativeUpdatedAt = typeof data?.updated_at === 'string' && Number.isFinite(Date.parse(data.updated_at))
+    ? data.updated_at
+    : envelope.updatedAt
+  writeLocalUpdatedAt(userId, authoritativeUpdatedAt)
 }
 
 /**
@@ -116,7 +123,7 @@ export function WorkspaceConfigSyncBridge() {
               config: data.config_json,
             })
           : null
-        const localUpdatedAt = readLocalUpdatedAt()
+        const localUpdatedAt = readLocalUpdatedAt(accountUserId)
         const localConfig = useSettingsStore.getState().workspaceConfig
         const localEnvelope = localUpdatedAt
           ? createWorkspaceConfigEnvelope(localConfig, localUpdatedAt)
@@ -128,7 +135,7 @@ export function WorkspaceConfigSyncBridge() {
         if (decision.winner === 'remote' && decision.envelope) {
           suppressNextLocalRef.current = true
           applyRemoteWorkspaceConfig(decision.envelope.config)
-          writeLocalUpdatedAt(decision.envelope.updatedAt)
+          writeLocalUpdatedAt(accountUserId, decision.envelope.updatedAt)
         } else if (decision.winner === 'local' && decision.envelope) {
           await pushWorkspaceConfig(accountUserId, decision.envelope)
         }
@@ -149,7 +156,7 @@ export function WorkspaceConfigSyncBridge() {
       }
       if (!ready) return
       const now = new Date().toISOString()
-      writeLocalUpdatedAt(now)
+      writeLocalUpdatedAt(accountUserId, now)
       scheduler.schedule(createWorkspaceConfigEnvelope(state.workspaceConfig, now))
     })
 

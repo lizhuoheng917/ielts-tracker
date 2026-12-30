@@ -328,6 +328,7 @@ export const usePlanStore = create<PlanStore>()(
             }
           }
           try {
+            let wasCreated = false
             const result = await withFreshPlanMutation(() => {
               const state = get()
               const current = data.id
@@ -336,6 +337,7 @@ export const usePlanStore = create<PlanStore>()(
               if (data.id && (!current || current.category !== 'vocabulary')) {
                 return { status: 'not_found' } satisfies PlanMutationResult
               }
+              wasCreated = !current
 
               const now = new Date().toISOString()
               const targetId = current?.id ?? generateId()
@@ -373,7 +375,16 @@ export const usePlanStore = create<PlanStore>()(
               }))
               return { status: 'applied', targetId } satisfies PlanMutationResult
             })
-            if (result.status === 'applied') announceCurrentPlanRevision()
+            if (result.status === 'applied') {
+              if (wasCreated && result.targetId) {
+                useWorkspaceBucketStore.getState().assignBucket(
+                  'study_plan',
+                  result.targetId,
+                  useSettingsStore.getState().workspaceConfig.profileId,
+                )
+              }
+              announceCurrentPlanRevision()
+            }
             return result
           } catch (error) {
             return failedPlanMutation(error)
@@ -492,6 +503,13 @@ export const usePlanStore = create<PlanStore>()(
               }))
               return applied
             })
+            if (receipt.status === 'applied' && receipt.targetId) {
+              useWorkspaceBucketStore.getState().assignBucket(
+                'study_plan',
+                receipt.targetId,
+                useSettingsStore.getState().workspaceConfig.profileId,
+              )
+            }
             announceCurrentPlanRevision()
             return receipt
           } catch (error) {

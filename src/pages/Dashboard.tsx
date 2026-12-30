@@ -55,7 +55,7 @@ import { SectionHeader } from '@/components/ui/section-header'
 import { BADGES, LEVELS, MOOD_OPTIONS, WEEKDAY_LABELS } from '@/lib/constants'
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
-import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
+import { filterPlanExecutionsByProfile, filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
 import { getWorkspaceSubjectLabel } from '@/features/workspace/workspaceConfig'
 import { isLocalDate, parseLocalDate, toLocalDate } from '@/lib/localDate'
 import { indexLatestPlanExecutionsForDate, isPlanScheduledForDate } from '@/lib/planView'
@@ -190,6 +190,10 @@ export default function Dashboard() {
     [rawPlans, workspaceConfig.profileId, profileBuckets],
   )
   const executions = usePlanStore((state) => state.executions)
+  const profileExecutions = useMemo(
+    () => filterPlanExecutionsByProfile(executions, plans),
+    [executions, plans],
+  )
   const setExecutionForDate = usePlanStore((state) => state.setExecutionForDate)
   const diaryEntries = useDiaryStore((state) => state.entries)
   const unlockedBadges = useAchievementStore((state) => state.unlockedBadges)
@@ -258,8 +262,8 @@ export default function Dashboard() {
   }, [])
 
   const analyticsInput = useMemo(
-    () => ({ wordRecords, practiceRecords, timerRecords, planExecutions: executions }),
-    [wordRecords, practiceRecords, timerRecords, executions],
+    () => ({ wordRecords, practiceRecords, timerRecords, planExecutions: profileExecutions }),
+    [wordRecords, practiceRecords, timerRecords, profileExecutions],
   )
 
   const todaySummary = useMemo(

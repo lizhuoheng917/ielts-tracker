@@ -4,9 +4,15 @@ import { useDiaryStore } from '@/stores/diaryStore'
 import { usePlanStore } from '@/stores/planStore'
 import { usePracticeStore } from '@/stores/practiceStore'
 import { useAiArtifactStore } from '@/stores/aiArtifactStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useStreakStore } from '@/stores/streakStore'
 import { useTimerStore } from '@/stores/timerStore'
 import { useWordStore } from '@/stores/wordStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
+import {
+  filterPlanExecutionsByProfile,
+  filterRecordsByProfile,
+} from '@/features/workspace/workspaceBuckets'
 import type { StatsRangeDays } from '@/lib/statsAnalytics'
 import type { AiPurpose } from './contracts'
 import { buildLearningContextSnapshot } from './learningContext'
@@ -37,13 +43,37 @@ export function createCurrentLearningContext(options: CreateCurrentLearningConte
       )
     : []
   const level = achievement.getCurrentLevel()
+  const activeProfileId = useSettingsStore.getState().workspaceConfig.profileId
+  const profileBuckets = useWorkspaceBucketStore.getState().buckets
+  const profilePracticeRecords = filterRecordsByProfile(
+    practice.records,
+    'practice_record',
+    activeProfileId,
+    profileBuckets,
+  )
+  const profileTimerRecords = filterRecordsByProfile(
+    timer.records,
+    'timer_record',
+    activeProfileId,
+    profileBuckets,
+  )
+  const profilePlans = filterRecordsByProfile(
+    plans.plans,
+    'study_plan',
+    activeProfileId,
+    profileBuckets,
+  )
+  const profilePlanExecutions = filterPlanExecutionsByProfile(
+    plans.executions,
+    profilePlans,
+  )
 
   return buildLearningContextSnapshot({
     wordRecords: words.records,
-    practiceRecords: practice.records,
-    timerRecords: timer.records,
-    plans: plans.plans,
-    planExecutions: plans.executions,
+    practiceRecords: profilePracticeRecords,
+    timerRecords: profileTimerRecords,
+    plans: profilePlans,
+    planExecutions: profilePlanExecutions,
     diaryEntries: diary.entries,
     aiArtifacts,
     streak: {

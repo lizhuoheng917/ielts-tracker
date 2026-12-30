@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isIosSafariDevice,
   isRemoteBuildNewer,
+  parseRemoteUpdateDetails,
   readInstallDismissed,
   resolveInstallMode,
   TRACKER_PWA_INSTALL_DISMISSED_KEY,
@@ -21,6 +22,30 @@ describe('Tracker PWA runtime helpers', () => {
     expect(isRemoteBuildNewer('', { buildId: 'def-2' })).toBeNull()
     expect(isRemoteBuildNewer('abc-1', {})).toBeNull()
     expect(isRemoteBuildNewer('abc-1', null)).toBeNull()
+  })
+
+  it('parses, sanitizes, and truncates remote update details safely', () => {
+    expect(parseRemoteUpdateDetails({
+      version: '  2026.12.30.1  ',
+      notes: [
+        '  修复雷达图刻度  ',
+        '',
+        123,
+        ...Array.from({ length: 12 }, (_, idx) => `第${idx + 1}条${'长'.repeat(200)}`),
+      ],
+    })).toEqual({
+      versionLabel: '2026.12.30.1',
+      notes: [
+        '修复雷达图刻度',
+        ...Array.from({ length: 9 }, (_, idx) => `第${idx + 1}条${'长'.repeat(200)}`.slice(0, 160)),
+      ],
+    })
+
+    expect(parseRemoteUpdateDetails(null)).toEqual({ versionLabel: null, notes: [] })
+    expect(parseRemoteUpdateDetails({ version: '   ', notes: 'invalid' })).toEqual({
+      versionLabel: null,
+      notes: [],
+    })
   })
 
   it('detects iOS Safari and iPadOS Safari only', () => {

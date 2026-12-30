@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assignRecordProfileBucket,
+  filterPlanExecutionsByProfile,
   filterRecordsByProfile,
   resolveRecordProfileId,
   summarizeProfileBuckets,
@@ -23,5 +24,15 @@ describe('workspaceBuckets', () => {
       kaoyan: 1,
       general: 1,
     })
+  })
+
+  it('filters plan executions strictly to plans belonging to the active profile', () => {
+    const executions = [
+      { id: 'e1', planId: 'ielts-plan-1' },
+      { id: 'e2', planId: 'ky-plan-1' },
+      { id: 'e3', planId: 'ky-plan-2' },
+    ]
+    expect(filterPlanExecutionsByProfile(executions, [{ id: 'ky-plan-1' }]).map((e) => e.id)).toEqual(['e2'])
+    expect(filterPlanExecutionsByProfile(executions, [])).toEqual([])
   })
 })

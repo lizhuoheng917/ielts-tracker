@@ -181,15 +181,40 @@ function syncInstallState() {
   })
 }
 
+let notesHydrationInFlight = false
+
+async function hydrateRemoteUpdateNotes(): Promise<void> {
+  if (!import.meta.env.PROD || typeof fetch !== 'function' || notesHydrationInFlight) return
+  notesHydrationInFlight = true
+  try {
+    const response = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
+    if (!response.ok) return
+    const payload: unknown = await response.json()
+    const details = parseRemoteUpdateDetails(payload)
+    if (details.notes.length > 0 || details.versionLabel) {
+      emit({
+        updateVersionLabel: details.versionLabel,
+        updateNotes: details.notes,
+      })
+    }
+  } catch {
+    // Best-effort hydration; UI has a graceful fallback message.
+  } finally {
+    notesHydrationInFlight = false
+  }
+}
+
 function watchInstallingWorker(registration: ServiceWorkerRegistration) {
   if (registration.waiting && navigator.serviceWorker.controller) {
     markUpdateDetected()
+    if (state.updateNotes.length === 0) void hydrateRemoteUpdateNotes()
   }
   const installing = registration.installing
   if (!installing) return
   installing.addEventListener('statechange', () => {
     if (installing.state === 'installed' && navigator.serviceWorker.controller) {
       markUpdateDetected()
+      if (state.updateNotes.length === 0) void hydrateRemoteUpdateNotes()
     }
   })
 }
@@ -337,10 +362,16 @@ export async function checkForTrackerPwaUpdate(options: { force?: boolean } = {}
       if (response.ok) {
         checkedAnything = true
         const payload: unknown = await response.json()
+        const details = parseRemoteUpdateDetails(payload)
         const newerBuildId = isRemoteBuildNewer(currentBuildId, payload)
         if (newerBuildId) {
-          markUpdateDetected(newerBuildId, parseRemoteUpdateDetails(payload))
+          markUpdateDetected(newerBuildId, details)
           foundUpdate = true
+        } else if ((foundUpdate || state.updateAvailable) && (details.notes.length > 0 || details.versionLabel)) {
+          emit({
+            updateVersionLabel: details.versionLabel,
+            updateNotes: details.notes,
+          })
         }
       }
     } catch {
