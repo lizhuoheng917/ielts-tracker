@@ -59,7 +59,10 @@ import {
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 import { filterRecordsByProfile } from '@/features/workspace/workspaceBuckets'
-import { getWritingFeedbackTabType } from '@/features/workspace/writingRubric'
+import {
+  getWritingFeedbackTabType,
+  matchesWorkspaceWritingMode,
+} from '@/features/workspace/writingRubric'
 
 // ===== Tab 内容 =====
 export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => void }) {
@@ -90,15 +93,25 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
   const [currentPage, setCurrentPage] = useState(1)
 
   const deleteRecord = usePracticeStore((s) => s.deleteRecord)
-  const writingReports = useWritingReportStore((s) => s.reports)
+  const rawWritingReports = useWritingReportStore((s) => s.reports)
+  const writingReports = useMemo(
+    () => (workspaceConfig.profileId === 'kaoyan' ? [] : rawWritingReports),
+    [rawWritingReports, workspaceConfig.profileId],
+  )
   const deleteWritingReport = useWritingReportStore((s) => s.deleteReport)
   const artifactAccess = useAiArtifactAccess()
   const aiArtifacts = useAiArtifactStore((state) => state.artifacts)
   const deleteAiArtifact = useAiArtifactStore((state) => state.deleteArtifact)
   const writingArtifacts = useMemo(
     () => listAiArtifactsForAccess(aiArtifacts, artifactAccess, 'writing_feedback')
-      .filter((artifact): artifact is WritingFeedbackArtifactV2 => artifact.outputSchemaVersion === 2),
-    [aiArtifacts, artifactAccess],
+      .filter((artifact): artifact is WritingFeedbackArtifactV2 => artifact.outputSchemaVersion === 2)
+      .filter((artifact) => {
+        const promptText = 'promptText' in artifact.content.submission
+          ? artifact.content.submission.promptText
+          : undefined
+        return matchesWorkspaceWritingMode(workspaceConfig, promptText)
+      }),
+    [aiArtifacts, artifactAccess, workspaceConfig],
   )
   const selectedWritingReport = selectedWritingReportId
     ? writingArtifacts.find((artifact) => artifact.recordId === selectedWritingReportId) ?? null

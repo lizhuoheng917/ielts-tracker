@@ -8,10 +8,12 @@ import {
   MAX_PROMPT_TEXT_LENGTH,
   convertBandToKaoyanScore,
   decorateKaoyanPromptText,
+  detectWritingReportExamId,
   getAvailableWritingExamIds,
   getDefaultWritingExamId,
   getWritingFeedbackTabType,
   mapKaoyanTaskToWire,
+  matchesWorkspaceWritingMode,
 } from './writingRubric'
 
 describe('writingRubric', () => {
@@ -61,5 +63,32 @@ describe('writingRubric', () => {
     expect(convertBandToKaoyanScore(6.5, 20)).toBe(14.5)
     expect(convertBandToKaoyanScore(6.5, 15)).toBe(11)
     expect(convertBandToKaoyanScore(6.5, 10)).toBe(7)
+  })
+
+  it('detects writing report exam id and isolates history by active workspace mode', () => {
+    const ieltsPrompt = 'Some people think technology improves education.'
+    const en1Prompt = decorateKaoyanPromptText('kaoyan_en1', 'partB', 'Two students discussing goals.')
+    const en2Prompt = decorateKaoyanPromptText('kaoyan_en2', 'partB', 'Bar chart of campus reading.')
+
+    expect(detectWritingReportExamId(ieltsPrompt)).toBe('ielts')
+    expect(detectWritingReportExamId(undefined)).toBe('ielts')
+    expect(detectWritingReportExamId(en1Prompt)).toBe('kaoyan_en1')
+    expect(detectWritingReportExamId(en2Prompt)).toBe('kaoyan_en2')
+
+    const ieltsCfg = createWorkspaceConfigFromPreset('ielts')
+    const kaoyanCfg = createKaoyanWorkspaceConfig({ english: '考研英语一' })
+    const generalCfg = createWorkspaceConfigFromPreset('general')
+
+    expect(matchesWorkspaceWritingMode(ieltsCfg, ieltsPrompt)).toBe(true)
+    expect(matchesWorkspaceWritingMode(ieltsCfg, en1Prompt)).toBe(false)
+    expect(matchesWorkspaceWritingMode(ieltsCfg, en2Prompt)).toBe(false)
+
+    expect(matchesWorkspaceWritingMode(kaoyanCfg, ieltsPrompt)).toBe(false)
+    expect(matchesWorkspaceWritingMode(kaoyanCfg, en1Prompt)).toBe(true)
+    expect(matchesWorkspaceWritingMode(kaoyanCfg, en2Prompt)).toBe(true)
+
+    expect(matchesWorkspaceWritingMode(generalCfg, ieltsPrompt)).toBe(true)
+    expect(matchesWorkspaceWritingMode(generalCfg, en1Prompt)).toBe(true)
+    expect(matchesWorkspaceWritingMode(generalCfg, en2Prompt)).toBe(true)
   })
 })

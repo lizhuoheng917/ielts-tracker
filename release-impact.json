@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-30-workspace-audit-hotfix",
+  "release": "2026-12-30-writing-history-isolation-and-bucket-backup",
   "Frontend": {
     "status": "changed",
-    "reason": "Hotfix audit findings: assign profile buckets for AI-confirmed and newly created vocabulary plans, isolate plan executions in Dashboard/Stats and AI learning context snapshots by active profileId, normalize Stats 4-subject RadarChart to 0-100% with actual score/fullMark tooltip & legend, isolate workspace config sync updatedAt keys per userId and persist server-returned updated_at, and hydrate /version.json release notes when SW detects updates first."
+    "reason": "Isolate writing feedback history reports by active workspace mode (IELTS vs Kaoyan vs General) and wire workspaceProfileBuckets into Backup V3 export/validation/import and clearAllData."
   },
   "Backend": {
     "status": "reviewed-not-needed",

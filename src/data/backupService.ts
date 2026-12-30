@@ -96,6 +96,9 @@ function createPublicBackupData(data: BackupDataV3): BackupDataV3 {
       theme: data.settings.theme,
       lastCheckinDate: data.settings.lastCheckinDate,
     },
+    ...(data.workspaceProfileBuckets !== undefined
+      ? { workspaceProfileBuckets: data.workspaceProfileBuckets }
+      : {}),
   })
 }
 

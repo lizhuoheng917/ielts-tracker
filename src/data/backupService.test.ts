@@ -703,4 +703,26 @@ describe('backup v3', () => {
     expect(() => parseBackupJson('{"version":4}', emptyData()))
       .toThrow('仅支持备份版本 1、2 或 3')
   })
+
+  it('round-trips workspaceProfileBuckets, accepts legacy backups without it, and rejects invalid profile ids', () => {
+    const withBuckets = emptyData()
+    withBuckets.workspaceProfileBuckets = {
+      'study_plan:p1': 'kaoyan',
+      'practice_record:r1': 'general',
+      'timer_record:t1': 'ielts',
+    }
+
+    const exported = serializeBackupV3(adapterFor(withBuckets))
+    const parsed = parseBackupJson(exported, emptyData())
+    expect(parsed.backup.data.workspaceProfileBuckets).toEqual(withBuckets.workspaceProfileBuckets)
+
+    const withoutBuckets = emptyData()
+    const legacyParsed = parseBackupJson(serializeBackupV3(adapterFor(withoutBuckets)), emptyData())
+    expect(legacyParsed.backup.data.workspaceProfileBuckets).toBeUndefined()
+
+    const invalid = createBackupV3(adapterFor(withBuckets))
+    ;(invalid.data.workspaceProfileBuckets as Record<string, string>)['study_plan:bad'] = 'unknown'
+    expect(() => parseBackupJson(JSON.stringify(invalid), emptyData()))
+      .toThrow(BackupValidationError)
+  })
 })

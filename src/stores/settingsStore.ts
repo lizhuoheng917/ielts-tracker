@@ -6,6 +6,7 @@ import { isLocalDate, toLocalDate } from '@/lib/localDate'
 import { useAchievementStore } from '@/stores/achievementStore'
 import { useDailyCheckinStore } from '@/stores/dailyCheckinStore'
 import { useStreakStore } from '@/stores/streakStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 import { appendActivityLedgerEventsOrThrow } from '@/data/activityLedgerRuntime'
 import { createActivityTransactionPlan } from '@/data/activityTransaction'
 import { createDailyCheckinMutation } from '@/data/dailyCheckin'
@@ -318,6 +319,7 @@ export const useSettingsStore = create<SettingsStore>()(
           }
         }
         keysToRemove.forEach((key) => localStorage.removeItem(key))
+        useWorkspaceBucketStore.getState().clearBuckets()
       },
     }),
     {

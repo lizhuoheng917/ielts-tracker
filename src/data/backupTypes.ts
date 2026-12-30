@@ -14,6 +14,7 @@ import type { AiArtifactRecordV2 } from '@/ai/artifactRepository'
 import type { AiCommandReceipt } from '@/ai/contracts'
 import type { ChatMessageRecord } from '@/stores/chatStore'
 import type { WritingReport } from '@/stores/writingReportStore'
+import type { WorkspaceProfileBucketMap } from '@/features/workspace/workspaceBuckets'
 
 export const BACKUP_FORMAT = 'ielts-tracker-backup' as const
 export const BACKUP_VERSION = 3 as const
@@ -44,6 +45,8 @@ export interface BackupDataV3 {
   achievements: AchievementState
   streak: StreakData
   settings: BackupSettings
+  /** Optional mapping of record IDs to owning workspace profileId. */
+  workspaceProfileBuckets?: WorkspaceProfileBucketMap
 }
 
 export interface BackupV3 {

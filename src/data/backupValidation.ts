@@ -31,6 +31,8 @@ import {
   normalizeDashboardCardOrder,
   normalizeDashboardCardVisibility,
 } from '@/features/dashboard/dashboardLayout'
+import type { WorkspaceProfileBucketMap } from '@/features/workspace/workspaceBuckets'
+import { WORKSPACE_PROFILE_IDS } from '@/features/workspace/workspaceConfig'
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -590,6 +592,27 @@ function validateAiArtifacts(value: unknown, path: string): AiArtifactRecordV2[]
   return makePortableAiArtifacts(artifacts)
 }
 
+function validateWorkspaceProfileBuckets(
+  value: unknown,
+  path: string,
+): WorkspaceProfileBucketMap {
+  const object = asObject(value, path)
+  const result: WorkspaceProfileBucketMap = {}
+  Object.entries(object).forEach(([key, profileId]) => {
+    if (key.trim().length === 0) {
+      fail(path, '分桶键名不能为空')
+    }
+    if (
+      typeof profileId !== 'string'
+      || !(WORKSPACE_PROFILE_IDS as readonly string[]).includes(profileId)
+    ) {
+      fail(`${path}.${key}`, '应为有效的工作台档案标识')
+    }
+    result[key] = profileId as WorkspaceProfileBucketMap[string]
+  })
+  return result
+}
+
 function validateCommonBackupData(
   object: UnknownRecord,
   path: string,
@@ -640,6 +663,14 @@ function validateCommonBackupData(
     achievements: validateAchievements(object.achievements, `${path}.achievements`),
     streak: validateStreak(object.streak, `${path}.streak`),
     settings,
+    ...(object.workspaceProfileBuckets !== undefined
+      ? {
+          workspaceProfileBuckets: validateWorkspaceProfileBuckets(
+            object.workspaceProfileBuckets,
+            `${path}.workspaceProfileBuckets`,
+          ),
+        }
+      : {}),
   }
 }
 

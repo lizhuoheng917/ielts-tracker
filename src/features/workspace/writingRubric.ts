@@ -150,3 +150,20 @@ export function convertBandToKaoyanScore(
   const rounded = Math.round(scaled * 2) / 2
   return Math.min(maxScore, Math.max(0, rounded))
 }
+
+export function detectWritingReportExamId(promptText: string | undefined | null): WritingExamId {
+  const text = typeof promptText === 'string' ? promptText : ''
+  if (text.includes('批改语境：考研英语一') || text.includes('考研英语一')) return 'kaoyan_en1'
+  if (text.includes('批改语境：考研英语二') || text.includes('考研英语二')) return 'kaoyan_en2'
+  return 'ielts'
+}
+
+export function matchesWorkspaceWritingMode(
+  config: WorkspaceConfig,
+  promptText: string | undefined | null,
+): boolean {
+  const examId = detectWritingReportExamId(promptText)
+  if (config.profileId === 'ielts') return examId === 'ielts'
+  if (config.profileId === 'kaoyan') return isKaoyanExamId(examId)
+  return true
+}

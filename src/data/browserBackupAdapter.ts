@@ -10,6 +10,7 @@ import { useStreakStore } from '@/stores/streakStore'
 import { useTimerStore } from '@/stores/timerStore'
 import { useWordStore } from '@/stores/wordStore'
 import { useWritingReportStore } from '@/stores/writingReportStore'
+import { useWorkspaceBucketStore } from '@/features/workspace/workspaceBucketStore'
 import type { BackupDataV3, BackupStateAdapter } from './backupTypes'
 import { rebuildActivityLedger } from './activityLedgerBootstrap'
 import { parseAiArtifactRecordV2 } from '@/ai/artifactRepository'
@@ -79,6 +80,7 @@ export const browserBackupAdapter: BackupStateAdapter = {
         theme: settings.theme,
         lastCheckinDate: settings.lastCheckinDate,
       },
+      workspaceProfileBuckets: useWorkspaceBucketStore.getState().buckets,
     })
   },
   write: (data) => {
@@ -129,6 +131,9 @@ export const browserBackupAdapter: BackupStateAdapter = {
       dashboardCardVisibility: snapshot.settings.dashboardCardVisibility,
       theme: snapshot.settings.theme,
       lastCheckinDate: snapshot.settings.lastCheckinDate,
+    })
+    useWorkspaceBucketStore.setState({
+      buckets: snapshot.workspaceProfileBuckets ?? {},
     })
     // The shadow ledger is a rebuildable diagnostic cache in v1. Rebase it on
     // the imported canonical records instead of replaying stale local events.
