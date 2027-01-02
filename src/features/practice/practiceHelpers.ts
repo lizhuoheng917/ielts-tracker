@@ -46,10 +46,13 @@ export const formatDateCN = (date: string) => {
 }
 
 export function downloadWritingReport(report: WritingFeedbackArtifactV2) {
-  const url = URL.createObjectURL(new Blob([aiArtifactToMarkdown(report)], { type: 'text/markdown;charset=utf-8' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `lexi-writing-${report.createdAt.slice(0, 10)}.md`
-  anchor.click()
-  URL.revokeObjectURL(url)
+  const fileName = `lexi-writing-${report.createdAt.slice(0, 10)}.md`
+  void import('@/lib/nativeRuntime').then(({ downloadOrShareTextFile }) =>
+    downloadOrShareTextFile({
+      fileName,
+      content: aiArtifactToMarkdown(report),
+      mimeType: 'text/markdown;charset=utf-8',
+      title: fileName,
+    }),
+  )
 }

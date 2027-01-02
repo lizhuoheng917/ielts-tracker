@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lexi Tracker</string>
+    <string name="title_activity_main">Lexi Tracker</string>
+    <string name="package_name">me.zhuoheng.lexi.tracker</string>
+    <string name="custom_url_scheme">me.zhuoheng.lexi.tracker</string>
+</resources>

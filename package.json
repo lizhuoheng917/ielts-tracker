@@ -14,10 +14,20 @@
     "verify:production-env": "node scripts/verify-production-build-env.mjs",
     "verify:production-bundle": "node scripts/verify-production-bundle.mjs",
     "verify:impact": "node scripts/verify-release-impact.mjs",
-    "verify:release": "npm run verify:impact && npm run typecheck && npm run lint && npm run test && npm run build"
+    "verify:release": "npm run verify:impact && npm run typecheck && npm run lint && npm run test && npm run build",
+    "mobile:sync:android": "npx cap sync android",
+    "mobile:assets:android": "npx capacitor-assets generate --android --assetPath assets/mobile --iconBackgroundColor #4f46e5 --iconBackgroundColorDark #312e81 --splashBackgroundColor #f8f9fc --splashBackgroundColorDark #0d1017"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
     "@fontsource-variable/geist": "^5.2.9",
     "@supabase/supabase-js": "2.110.9",
     "@tailwindcss/vite": "^4.3.2",
@@ -37,6 +47,8 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^7.6.11",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

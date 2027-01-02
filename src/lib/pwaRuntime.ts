@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isNativeApp } from '@/lib/nativeRuntime'
 
 declare const __APP_BUILD_ID__: string | undefined
 
@@ -220,7 +221,7 @@ function watchInstallingWorker(registration: ServiceWorkerRegistration) {
 }
 
 export function initTrackerPwaListeners(): void {
-  if (initialized || typeof window === 'undefined') return
+  if (initialized || typeof window === 'undefined' || isNativeApp()) return
   initialized = true
   syncInstallState()
 
@@ -270,7 +271,7 @@ export function initTrackerPwaListeners(): void {
 }
 
 export function registerTrackerServiceWorker(swUrl = TRACKER_SW_URL): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || isNativeApp()) return
   initTrackerPwaListeners()
   if (!('serviceWorker' in navigator)) return
 
@@ -325,7 +326,7 @@ export function dismissTrackerPwaUpdate(): void {
 }
 
 export async function checkForTrackerPwaUpdate(options: { force?: boolean } = {}): Promise<'updated' | 'up-to-date' | 'unavailable'> {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'unavailable'
+  if (isNativeApp() || typeof window === 'undefined' || typeof navigator === 'undefined') return 'unavailable'
   if (navigator.onLine === false) return 'unavailable'
   const now = Date.now()
   if (!options.force && now - lastCheckAt < UPDATE_CHECK_MIN_INTERVAL_MS) {

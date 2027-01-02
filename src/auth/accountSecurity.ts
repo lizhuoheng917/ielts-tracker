@@ -1,6 +1,7 @@
 import { safeAuthErrorMessage } from '@/auth/authErrors'
 import { safeAuthReturnPath } from '@/auth/authRouting'
 import type { AuthActionResult } from '@/auth/authContext'
+import { resolveTrackerPublicOrigin } from '@/lib/nativeRuntime'
 
 export type AccountSessionScope = 'local' | 'others' | 'global'
 
@@ -27,7 +28,7 @@ function failure(error: unknown): AuthActionResult {
 export function trackerPasswordResetRedirectUrl(
   location: Pick<Location, 'origin' | 'pathname' | 'search'>,
 ): string {
-  const redirectUrl = new URL('/login', location.origin)
+  const redirectUrl = new URL('/login', resolveTrackerPublicOrigin(location.origin))
   const returnPath = safeAuthReturnPath(`${location.pathname}${location.search}`)
   if (returnPath !== '/') redirectUrl.searchParams.set('returnTo', returnPath)
   return redirectUrl.toString()

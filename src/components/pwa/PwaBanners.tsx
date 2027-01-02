@@ -12,6 +12,7 @@ import {
   useTrackerPwaRuntime,
 } from '@/lib/pwaRuntime'
 import { useTimerStore } from '@/stores/timerStore'
+import { isNativeApp } from '@/lib/nativeRuntime'
 
 export function PwaOfflineBanner() {
   const { isOnline } = useTrackerPwaRuntime()
@@ -35,7 +36,7 @@ export function PwaOfflineBanner() {
 export function PwaInstallCard() {
   const { pathname } = useLocation()
   const { installMode, installDismissed } = useTrackerPwaRuntime()
-  if (pathname !== '/' || installMode === 'none' || installDismissed) return null
+  if (isNativeApp() || pathname !== '/' || installMode === 'none' || installDismissed) return null
 
   return (
     <section
@@ -94,7 +95,7 @@ export function PwaUpdateBanner() {
   } = useTrackerPwaRuntime()
   const timerStatus = useTimerStore((state) => state.status)
   const [notesExpanded, setNotesExpanded] = useState(false)
-  if (!updateAvailable || updateDismissed || timerStatus === 'running') return null
+  if (isNativeApp() || !updateAvailable || updateDismissed || timerStatus === 'running') return null
 
   return (
     <div

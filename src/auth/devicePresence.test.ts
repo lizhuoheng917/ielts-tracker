@@ -5,6 +5,7 @@ import {
   MAX_DEVICES_PER_PRODUCT,
   TRACKER_DEVICE_EVICTED_MESSAGE,
   consumeDeviceEvictedNotice,
+  describeCurrentDevice,
   parseRegisterDevicePresenceResult,
   writeDeviceEvictedNotice,
 } from '@/auth/devicePresence'
@@ -78,5 +79,27 @@ describe('devicePresence LRU cap & eviction helpers', () => {
 
   it('clears notice storage safely when empty', () => {
     expect(consumeDeviceEvictedNotice()).toBe('')
+  })
+
+  it('parses LexiApp/1.0 User-Agent tokens for Android phone and tablet', () => {
+    expect(describeCurrentDevice({
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 LexiApp/1.0 (Android; phone; Pixel 8)',
+      isNative: true,
+    })).toMatchObject({
+      deviceName: 'Pixel 8',
+      deviceType: 'phone',
+      browserName: 'Lexi App',
+      osName: 'Android',
+    })
+
+    expect(describeCurrentDevice({
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; redroid_x86_64) AppleWebKit/537.36 LexiApp/1.0 (Android; tablet; redroid_x86_64)',
+      isNative: true,
+    })).toMatchObject({
+      deviceName: 'Android 平板模拟器',
+      deviceType: 'tablet',
+      browserName: 'Lexi App',
+      osName: 'Android',
+    })
   })
 })

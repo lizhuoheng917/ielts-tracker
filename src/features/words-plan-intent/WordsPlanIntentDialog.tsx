@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { LexiWordsStudyMode } from '@/contracts/lexiCrossProduct'
+import { isNativeApp, openLexiWordsAppOrWeb } from '@/lib/nativeRuntime'
 import { loadWordsPlanningContext } from '@/features/words-planning/wordsPlanningContext'
 import { addLocalDays, isLocalDate, toLocalDate } from '@/lib/localDate'
 import type { StudyPlan } from '@/lib/types'
@@ -668,7 +669,17 @@ export function WordsPlanIntentDialog({
                 </div>
               </div>
               {wordsUrl && (
-                <a href={wordsUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), 'w-full')}>
+                <a
+                  href={wordsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    if (!isNativeApp()) return
+                    event.preventDefault()
+                    void openLexiWordsAppOrWeb(wordsUrl)
+                  }}
+                  className={cn(buttonVariants(), 'w-full')}
+                >
                   打开 Words 查看
                   <ArrowUpRight className="size-4" aria-hidden="true" />
                 </a>

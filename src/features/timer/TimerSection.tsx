@@ -104,6 +104,7 @@ export function TimerSection() {
     stopTimer,
     resetTimer,
     tick,
+    syncFromClock,
   } = useTimerStore()
 
   // 本地 UI 状态
@@ -140,14 +141,27 @@ export function TimerSection() {
     prevStatusRef.current = status
   }, [status, elapsedSeconds, presetMinutes, subject])
 
-  // 每秒 tick
+  // 每秒 tick，并在切回前台/解锁屏幕时按系统时钟立即校准
   useEffect(() => {
     if (!isRunning) return
     const interval = setInterval(() => {
       tick()
     }, 1000)
-    return () => clearInterval(interval)
-  }, [isRunning, tick])
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromClock()
+      }
+    }
+    document.addEventListener('visibilitychange', onResume)
+    window.addEventListener('focus', onResume)
+    window.addEventListener('pageshow', onResume)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onResume)
+      window.removeEventListener('focus', onResume)
+      window.removeEventListener('pageshow', onResume)
+    }
+  }, [isRunning, tick, syncFromClock])
 
   // 获取实际要使用的分钟数
   const getMinutes = useCallback((): number => {

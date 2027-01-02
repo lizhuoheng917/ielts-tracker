@@ -34,6 +34,7 @@ import {
 } from '@/ai/managedAiQuota'
 import { trackerLexiAccountCenterUrl } from '@/auth/lexiAccountCenter'
 import { requireSupabase } from '@/lib/supabase'
+import { isNativeApp, openExternalUrl } from '@/lib/nativeRuntime'
 import { AccountDialogContext } from '@/components/account/accountDialogContext'
 import { BrandMark } from '@/components/brand/brand-mark'
 import { LexiAccountMark } from '@/components/brand/lexi-account-mark'
@@ -235,6 +236,10 @@ export function LexiAccountDialog({
   }
   const openAccountCenter = () => {
     if (!accountCenterUrl || isBusy) return
+    if (isNativeApp()) {
+      void openExternalUrl(accountCenterUrl)
+      return
+    }
     window.location.assign(accountCenterUrl)
   }
   const handleDialogOpenChange = (nextOpen: boolean) => {

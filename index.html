@@ -15,9 +15,286 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
     <meta name="description" content="Lexi Tracker：记录、计划并复盘你的雅思学习进度。" />
     <title>Lexi Tracker - 雅思学习追踪</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+      }
+      .tracker-boot-splash {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
+        background:
+          radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.14), transparent 31rem),
+          radial-gradient(circle at 88% 92%, rgba(34, 211, 238, 0.14), transparent 28rem),
+          #f8f9fc;
+        color: #181c2e;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        box-sizing: border-box;
+      }
+      .tracker-boot-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        width: min(100%, 340px);
+        gap: 14px;
+      }
+      .tracker-boot-dial {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        display: grid;
+        place-items: center;
+      }
+      .tracker-boot-glow {
+        position: absolute;
+        inset: -8px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(79, 70, 229, 0.18) 0%, rgba(79, 70, 229, 0) 70%);
+        animation: tracker-boot-pulse 2.4s ease-in-out infinite;
+      }
+      .tracker-boot-ticks {
+        position: absolute;
+        inset: 0;
+        width: 96px;
+        height: 96px;
+        opacity: 0.55;
+      }
+      .tracker-boot-ring {
+        position: absolute;
+        inset: 0;
+        width: 96px;
+        height: 96px;
+        animation: tracker-boot-spin 1.5s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+      }
+      .tracker-boot-emblem {
+        position: relative;
+        z-index: 1;
+        width: 56px;
+        height: 56px;
+        border-radius: 17px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(145deg, #3730a3 0%, #4f46e5 52%, #7c3aed 100%);
+        color: #ffffff;
+        box-shadow: 0 10px 26px -10px rgba(67, 56, 202, 0.65);
+        overflow: hidden;
+      }
+      .tracker-boot-emblem::before {
+        content: "";
+        position: absolute;
+        right: -35%;
+        top: -45%;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .tracker-boot-emblem svg {
+        position: relative;
+        width: 76%;
+        height: 76%;
+      }
+      .tracker-boot-brand {
+        margin: 4px 0 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #181c2e;
+      }
+      .tracker-boot-title {
+        margin: -6px 0 0;
+        font-size: 14px;
+        font-weight: 500;
+        color: #5b627a;
+      }
+      .tracker-boot-hint {
+        margin: 2px 0 0;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #6b7280;
+        min-height: 1.6em;
+        opacity: 0;
+        transform: translateY(4px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+      .tracker-boot-hint.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .tracker-boot-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 6px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(6px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+      .tracker-boot-actions.is-visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+      .tracker-boot-btn {
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 12px;
+        border: 1px solid #4338ca;
+        background: #4f46e5;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tracker-boot-btn:active {
+        transform: scale(0.98);
+      }
+      @keyframes tracker-boot-spin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes tracker-boot-pulse {
+        0%, 100% { transform: scale(0.92); opacity: 0.55; }
+        50% { transform: scale(1.08); opacity: 1; }
+      }
+      @media (prefers-color-scheme: dark) {
+        .tracker-boot-splash {
+          background:
+            radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.22), transparent 31rem),
+            radial-gradient(circle at 88% 92%, rgba(34, 211, 238, 0.14), transparent 28rem),
+            #0d1017;
+          color: #f1f5f9;
+        }
+        .tracker-boot-brand { color: #f8fafc; }
+        .tracker-boot-title { color: #a5b4fc; }
+        .tracker-boot-hint { color: #94a3b8; }
+      }
+      html.dark .tracker-boot-splash {
+        background:
+          radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.22), transparent 31rem),
+          radial-gradient(circle at 88% 92%, rgba(34, 211, 238, 0.14), transparent 28rem),
+          #0d1017;
+        color: #f1f5f9;
+      }
+      html.dark .tracker-boot-brand { color: #f8fafc; }
+      html.dark .tracker-boot-title { color: #a5b4fc; }
+      html.dark .tracker-boot-hint { color: #94a3b8; }
+      html.light .tracker-boot-splash {
+        background:
+          radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.14), transparent 31rem),
+          radial-gradient(circle at 88% 92%, rgba(34, 211, 238, 0.14), transparent 28rem),
+          #f8f9fc;
+        color: #181c2e;
+      }
+      html.light .tracker-boot-brand { color: #181c2e; }
+      html.light .tracker-boot-title { color: #5b627a; }
+      html.light .tracker-boot-hint { color: #6b7280; }
+      @media (prefers-reduced-motion: reduce) {
+        .tracker-boot-glow,
+        .tracker-boot-ring {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="tracker-boot-splash" role="status" aria-live="polite" aria-label="正在加载 Lexi Tracker">
+        <div class="tracker-boot-card">
+          <div class="tracker-boot-dial" aria-hidden="true">
+            <span class="tracker-boot-glow"></span>
+            <svg class="tracker-boot-ticks" viewBox="0 0 96 96" fill="none">
+              <circle cx="48" cy="48" r="44" stroke="rgba(99, 102, 241, 0.22)" stroke-width="1.5" stroke-dasharray="2 6" />
+            </svg>
+            <svg class="tracker-boot-ring" viewBox="0 0 96 96" fill="none">
+              <circle cx="48" cy="48" r="40" stroke="rgba(79, 70, 229, 0.14)" stroke-width="3" />
+              <circle cx="48" cy="48" r="40" stroke="url(#tracker-boot-grad)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="76 180" />
+              <defs>
+                <linearGradient id="tracker-boot-grad" x1="8" y1="8" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#4f46e5" />
+                  <stop offset="0.55" stop-color="#7c3aed" />
+                  <stop offset="1" stop-color="#22d3ee" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span class="tracker-boot-emblem">
+              <svg viewBox="0 0 32 32" fill="none" focusable="false">
+                <path d="M5.5 8.5c3.8 0 7.2 1.1 10.5 3.5v13.7c-3.3-2.3-6.7-3.4-10.5-3.4V8.5Z" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M26.5 8.5c-3.8 0-7.2 1.1-10.5 3.5v13.7c3.3-2.3 6.7-3.4 10.5-3.4V8.5Z" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="m19.3 17.7 2.1 2.1 4.2-5.4" stroke="#a5f3fc" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+          <p class="tracker-boot-brand">Lexi Tracker</p>
+          <p class="tracker-boot-title">正在恢复你的学习空间…</p>
+          <p class="tracker-boot-hint" id="tracker-boot-hint"></p>
+          <div class="tracker-boot-actions" id="tracker-boot-actions">
+            <button type="button" class="tracker-boot-btn" onclick="window.location.reload()">刷新页面</button>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('ielts-tracker:settings');
+          var parsed = raw ? JSON.parse(raw) : null;
+          var theme = parsed && parsed.state && parsed.state.theme;
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (theme === 'dark' || ((theme === 'system' || !theme) && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else if (theme === 'light') {
+            document.documentElement.classList.add('light');
+          }
+        } catch (e) {}
+
+        var showEscalated = function (message) {
+          var hint = document.getElementById('tracker-boot-hint');
+          var actions = document.getElementById('tracker-boot-actions');
+          if (hint) {
+            hint.textContent = message;
+            hint.classList.add('is-visible');
+          }
+          if (actions) actions.classList.add('is-visible');
+        };
+
+        var slowTimer = window.setTimeout(function () {
+          var hint = document.getElementById('tracker-boot-hint');
+          if (!hint) return;
+          hint.textContent = navigator.onLine === false
+            ? '当前网络似乎已断开，恢复连接后将自动继续。'
+            : '边缘节点连接稍慢，正在后台加速加载…';
+          hint.classList.add('is-visible');
+        }, 5000);
+
+        var timeoutTimer = window.setTimeout(function () {
+          showEscalated(navigator.onLine === false
+            ? '当前处于离线状态，检查网络后可刷新重试。'
+            : '加载时间比平时略长，你可以点击下方按钮刷新页面。');
+        }, 11000);
+
+        var onBootError = function (event) {
+          var target = event && event.target;
+          if (target && target.tagName === 'SCRIPT' && target.type === 'module') {
+            showEscalated('核心资源加载失败，请检查网络后刷新页面重试。');
+          }
+        };
+        window.addEventListener('error', onBootError, true);
+
+        window.__LEXI_TRACKER_CLEAR_BOOT_TIMERS__ = function () {
+          window.clearTimeout(slowTimer);
+          window.clearTimeout(timeoutTimer);
+          window.removeEventListener('error', onBootError, true);
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

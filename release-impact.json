@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2026-12-30-writing-history-isolation-and-bucket-backup",
+  "release": "2027-01-02-tracker-android-phase1",
   "Frontend": {
     "status": "changed",
-    "reason": "Isolate writing feedback history reports by active workspace mode (IELTS vs Kaoyan vs General) and wire workspaceProfileBuckets into Backup V3 export/validation/import and clearAllData."
+    "reason": "Added Capacitor 7 native runtime shell, in-app Android update dialog, native file share for markdown exports, Lexi Words app-launch fallback, 900px sidebar breakpoint alignment, LexiApp UA parsing, native email redirect origin pinning, clock-reconciled background timer, and preserved pre-JS lazy-loading splash updates."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "No database schema or Edge Function changes; reuses existing tracker_workspace_configs table and updated_at trigger."
+    "reason": "No database schema or Edge Function changes; Tracker Android phase 1 reuses existing Auth, sync, and workspace config APIs."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "No Lexi Control admin surface is touched; all users launch on Free tier defaults."
+    "reason": "No Lexi Control admin surface is touched."
   },
   "Deployment": {
-    "status": "not-deployed",
-    "reason": "Cloudflare Pages direct upload deployment of dist/ to project ielts-tracker (branch main) follows local verification and push."
+    "status": "deployed",
+    "reason": "Published v0.1.0 (code 1) to isolated lexi-tracker-downloads (/tracker/) and deployed ielts-tracker main bundle with functions/downloads/[[path]].js proxy."
   },
   "Verification": {
     "status": "passed",
-    "reason": "npm run verify:release (verify:impact, typecheck, lint, vitest, production env check, build, bundle check) executed locally prior to deployment."
+    "reason": "Passed full npm run verify:release, verify-sw-contract, download proxy allowlist check, 5-viewport x 10-route Playwright DOM scan (0 real overflow/clipping), and cloud Android phone/tablet runtime verification with 0 FATAL crashes."
   }
 }

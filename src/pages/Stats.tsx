@@ -264,7 +264,7 @@ function DraggableFloatButton({ onClick }: { onClick: () => void }) {
       ref={btnRef}
       type="button"
       onClick={() => { if (!movedRef.current) onClick() }}
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-500/25 transition-all duration-200 cursor-grab touch-none select-none hover:scale-105 hover:shadow-xl hover:shadow-violet-500/30 active:scale-95 active:cursor-grabbing md:bottom-6 md:right-6 md:h-14 md:w-14"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-500/25 transition-all duration-200 cursor-grab touch-none select-none hover:scale-105 hover:shadow-xl hover:shadow-violet-500/30 active:scale-95 active:cursor-grabbing min-[900px]:bottom-6 min-[900px]:right-6 md:h-14 md:w-14"
       aria-label="AI 智能分析"
     >
       <Sparkles className="h-5 w-5 md:h-6 md:w-6 pointer-events-none" />

@@ -43,6 +43,8 @@ interface TimerState {
   remainingSeconds: number // 倒计时剩余秒数（countdown 模式）
   elapsedSeconds: number // 已经过的秒数（stopwatch 模式）
   startedAt?: string // ISO datetime，用于恢复计时
+  accumulatedElapsedSeconds: number // 暂停前已累计秒数
+  segmentStartedAtMs?: number // 当前运行段起始时间戳（Date.now()）
 }
 
 // ===== Store =====
@@ -56,7 +58,8 @@ interface TimerStore extends TimerState {
   resumeTimer: () => void
   stopTimer: () => number // 返回实际经过的秒数
   resetTimer: () => void
-  tick: () => void // 每秒调用
+  tick: () => void // 每秒及前后台切换时基于系统时钟校准
+  syncFromClock: (nowMs?: number) => void
 
   // 记录操作
   addRecord: (record: Omit<TimerRecord, 'id' | 'createdAt' | 'updatedAt'>) => Promise<TimerMutationResult>
@@ -177,13 +180,15 @@ export const useTimerStore = create<TimerStore>()(
       presetMinutes: 25,
       remainingSeconds: 0,
       elapsedSeconds: 0,
+      accumulatedElapsedSeconds: 0,
+      segmentStartedAtMs: undefined,
 
       // 记录列表
       records: [],
       mutationRevision: 0,
 
       startTimer: (mode, subject, minutes) => {
-        const now = new Date().toISOString()
+        const nowMs = Date.now()
         set({
           status: 'running',
           mode,
@@ -191,28 +196,70 @@ export const useTimerStore = create<TimerStore>()(
           presetMinutes: minutes,
           remainingSeconds: mode === 'countdown' ? minutes * 60 : 0,
           elapsedSeconds: 0,
-          startedAt: now,
+          startedAt: new Date(nowMs).toISOString(),
+          accumulatedElapsedSeconds: 0,
+          segmentStartedAtMs: nowMs,
         })
       },
 
       pauseTimer: () => {
-        set({ status: 'paused' })
+        const state = get()
+        if (state.status !== 'running') return
+        const nowMs = Date.now()
+        const totalElapsed = state.segmentStartedAtMs !== undefined
+          ? Math.max(state.elapsedSeconds, state.accumulatedElapsedSeconds + Math.floor(Math.max(0, nowMs - state.segmentStartedAtMs) / 1000))
+          : state.elapsedSeconds
+        if (state.mode === 'countdown') {
+          const totalTarget = state.presetMinutes * 60
+          const clampedElapsed = Math.min(totalTarget, totalElapsed)
+          set({
+            status: clampedElapsed >= totalTarget ? 'finished' : 'paused',
+            elapsedSeconds: clampedElapsed,
+            remainingSeconds: Math.max(0, totalTarget - clampedElapsed),
+            accumulatedElapsedSeconds: clampedElapsed,
+            segmentStartedAtMs: undefined,
+          })
+          return
+        }
+        set({
+          status: 'paused',
+          elapsedSeconds: totalElapsed,
+          accumulatedElapsedSeconds: totalElapsed,
+          segmentStartedAtMs: undefined,
+        })
       },
 
       resumeTimer: () => {
-        set({ status: 'running' })
+        const state = get()
+        if (state.status !== 'paused') return
+        set({
+          status: 'running',
+          accumulatedElapsedSeconds: state.elapsedSeconds,
+          segmentStartedAtMs: Date.now(),
+        })
       },
 
       stopTimer: () => {
         const state = get()
+        let actualElapsed = state.elapsedSeconds
+        if (state.status === 'running' && state.segmentStartedAtMs !== undefined) {
+          actualElapsed = Math.max(
+            state.elapsedSeconds,
+            state.accumulatedElapsedSeconds + Math.floor(Math.max(0, Date.now() - state.segmentStartedAtMs) / 1000),
+          )
+          if (state.mode === 'countdown') {
+            actualElapsed = Math.min(state.presetMinutes * 60, actualElapsed)
+          }
+        }
         set({
           status: 'idle',
           remainingSeconds: 0,
           elapsedSeconds: 0,
           startedAt: undefined,
+          accumulatedElapsedSeconds: 0,
+          segmentStartedAtMs: undefined,
         })
-        // 返回实际经过的秒数
-        return state.elapsedSeconds || (state.presetMinutes * 60 - state.remainingSeconds)
+        return actualElapsed || (state.mode === 'countdown' ? Math.max(0, state.presetMinutes * 60 - state.remainingSeconds) : 0)
       },
 
       resetTimer: () => {
@@ -221,23 +268,40 @@ export const useTimerStore = create<TimerStore>()(
           remainingSeconds: 0,
           elapsedSeconds: 0,
           startedAt: undefined,
+          accumulatedElapsedSeconds: 0,
+          segmentStartedAtMs: undefined,
         })
       },
 
-      tick: () => {
+      syncFromClock: (nowMs = Date.now()) => {
         const state = get()
         if (state.status !== 'running') return
+        const totalElapsed = state.segmentStartedAtMs !== undefined
+          ? state.accumulatedElapsedSeconds + Math.floor(Math.max(0, nowMs - state.segmentStartedAtMs) / 1000)
+          : state.elapsedSeconds + 1
 
         if (state.mode === 'countdown') {
-          const newRemaining = state.remainingSeconds - 1
+          const totalTarget = state.presetMinutes * 60
+          const clampedElapsed = Math.min(totalTarget, totalElapsed)
+          const newRemaining = Math.max(0, totalTarget - clampedElapsed)
           if (newRemaining <= 0) {
-            set({ status: 'finished', remainingSeconds: 0, elapsedSeconds: state.presetMinutes * 60 })
-          } else {
-            set({ remainingSeconds: newRemaining, elapsedSeconds: state.presetMinutes * 60 - newRemaining })
+            set({
+              status: 'finished',
+              remainingSeconds: 0,
+              elapsedSeconds: totalTarget,
+              accumulatedElapsedSeconds: totalTarget,
+              segmentStartedAtMs: undefined,
+            })
+          } else if (newRemaining !== state.remainingSeconds || clampedElapsed !== state.elapsedSeconds) {
+            set({ remainingSeconds: newRemaining, elapsedSeconds: clampedElapsed })
           }
-        } else {
-          set({ elapsedSeconds: state.elapsedSeconds + 1 })
+        } else if (totalElapsed !== state.elapsedSeconds) {
+          set({ elapsedSeconds: totalElapsed })
         }
+      },
+
+      tick: () => {
+        get().syncFromClock(Date.now())
       },
 
         // 记录操作

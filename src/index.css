@@ -590,3 +590,63 @@
     opacity: 1;
   }
 }
+
+.tracker-dial-glow {
+  background: radial-gradient(circle, oklch(0.55 0.22 275 / 0.2) 0%, transparent 70%);
+  animation: tracker-dial-pulse 2.4s ease-in-out infinite;
+}
+
+.tracker-dial-ring {
+  animation: tracker-dial-sweep 1.5s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+@keyframes tracker-dial-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tracker-dial-pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-dial-glow,
+  .tracker-dial-ring {
+    animation: none;
+  }
+}
+
+/* Native Android shell polish: suppress desktop-style scrollbars & overscroll glow */
+html.is-native-app,
+html.is-native-app body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.is-native-app input,
+html.is-native-app textarea,
+html.is-native-app [contenteditable="true"],
+html.is-native-app .select-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html.is-native-app * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.is-native-app *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, useEffect, type ReactNode } from 'react'
 import { differenceInCalendarDays } from 'date-fns'
 import {
   ArrowDown,
@@ -31,6 +31,13 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/auth/authContext'
+import { isNativeApp } from '@/lib/nativeRuntime'
+import {
+  checkForNativeUpdate,
+  getNativeUpdateState,
+  subscribeNativeUpdateState,
+  type NativeUpdateState,
+} from '@/lib/nativeAppUpdater'
 import { useAccountDialog } from '@/components/account/accountDialogContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -834,7 +841,68 @@ export default function Settings() {
   )
 }
 
+function NativeAppUpdateSection() {
+  const [updateState, setUpdateState] = useState<NativeUpdateState>(() => getNativeUpdateState())
+  const [checkMessage, setCheckMessage] = useState('')
+  const [checking, setChecking] = useState(false)
+
+  useEffect(() => subscribeNativeUpdateState(() => setUpdateState(getNativeUpdateState())), [])
+
+  const handleCheckNativeUpdate = async () => {
+    setChecking(true)
+    setCheckMessage('')
+    try {
+      const result = await checkForNativeUpdate({ force: true })
+      if (result === 'available') setCheckMessage('发现新版本，已弹出更新窗口。')
+      else if (result === 'up-to-date') setCheckMessage('当前已是最新版本。')
+      else setCheckMessage('暂时无法连接更新服务器，请稍后再试。')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <section className="mt-3 flex flex-col gap-3 rounded-xl border border-border/80 bg-background/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Download className="size-4.5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-semibold leading-5 text-foreground">应用版本与更新</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            当前正在 Lexi Tracker Android 客户端中运行
+            {updateState.currentVersion ? `（v${updateState.currentVersion.versionName}）` : ''}
+            。可随时检查并在线升级到最新版本。
+          </p>
+          {checkMessage ? (
+            <p className="mt-1 text-xs text-primary" role="status">{checkMessage}</p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        <Button
+          type="button"
+          variant={updateState.latest ? 'default' : 'outline'}
+          disabled={checking || updateState.status === 'downloading'}
+          onClick={() => {
+            void handleCheckNativeUpdate()
+          }}
+          className="min-h-10 w-full sm:w-auto"
+        >
+          <RefreshCw className={cn((checking || updateState.status === 'checking') && 'animate-spin')} aria-hidden="true" />
+          {updateState.latest ? '查看新版本' : '检查更新'}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 function PwaSettingsSection() {
+  if (isNativeApp()) return <NativeAppUpdateSection />
+  return <WebPwaSettingsSection />
+}
+
+function WebPwaSettingsSection() {
   const { isStandalone, installMode, updateAvailable } = useTrackerPwaRuntime()
   const [checkMessage, setCheckMessage] = useState('')
   const [checking, setChecking] = useState(false)

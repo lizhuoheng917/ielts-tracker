@@ -94,7 +94,7 @@ export function AiGenerationStatusNotice() {
   return (
     <section
       className={cn(
-        'fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border bg-background/95 px-3 py-2.5 shadow-lg backdrop-blur md:bottom-6 md:left-auto md:right-6',
+        'fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border bg-background/95 px-3 py-2.5 shadow-lg backdrop-blur min-[900px]:bottom-6 min-[900px]:left-auto min-[900px]:right-6',
         failed ? 'border-amber-500/35' : 'border-primary/20',
       )}
       aria-live="polite"

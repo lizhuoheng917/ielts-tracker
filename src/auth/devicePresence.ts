@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { requireSupabase } from '@/lib/supabase'
+import { isNativeApp } from '@/lib/nativeRuntime'
 
 const DEVICE_PRESENCE_KEY = 'lexi-tracker-device-presence-v1'
+const LEXI_APP_UA_PATTERN = /LexiApp\/[0-9.]+ \((Android|iOS);\s*(phone|tablet|desktop|other)(?:;\s*([^)]*))?\)/i
+const EMULATOR_MODEL_PATTERN = /(sdk_gphone|emulator|generic_x86|android sdk built for|redroid)/i
 const HEARTBEAT_MS = 60_000
 const FOREGROUND_PRESENCE_DELAY_MS = 900
 const MINIMUM_PRESENCE_REFRESH_GAP_MS = 15_000
@@ -85,20 +88,21 @@ export function clearTrackerPresenceDeviceId(storage: Storage | null = browserSt
   storage?.removeItem(DEVICE_PRESENCE_KEY)
 }
 
-function describeCurrentDevice(): DeviceDescription {
-  const userAgent = navigator.userAgent.slice(0, 1000)
-  const ipad = /iPad/i.test(userAgent) || (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)
+export function describeCurrentDevice(input?: { userAgent?: string; maxTouchPoints?: number; isNative?: boolean }): DeviceDescription {
+  const userAgent = (input?.userAgent ?? navigator.userAgent).slice(0, 1000)
+  const maxTouchPoints = input?.maxTouchPoints ?? navigator.maxTouchPoints ?? 0
+  const ipad = /iPad/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
   const iphone = /iPhone|iPod/i.test(userAgent)
   const android = /Android/i.test(userAgent)
   const androidPhone = android && /Mobile/i.test(userAgent)
-  const deviceType: UserDevice['deviceType'] = iphone || androidPhone
+  const fallbackDeviceType: UserDevice['deviceType'] = iphone || androidPhone
     ? 'phone'
     : ipad || android
       ? 'tablet'
       : /Windows|Macintosh|Linux/i.test(userAgent)
         ? 'computer'
         : 'other'
-  const osName = ipad || iphone
+  const fallbackOsName = ipad || iphone
     ? 'iOS'
     : android
       ? 'Android'
@@ -109,6 +113,40 @@ function describeCurrentDevice(): DeviceDescription {
           : /Linux/i.test(userAgent)
             ? 'Linux'
             : '未知系统'
+
+  const tokenMatch = userAgent.match(LEXI_APP_UA_PATTERN)
+  const nativeRuntime = input?.isNative ?? isNativeApp()
+  if (tokenMatch || nativeRuntime) {
+    const tokenOs = (tokenMatch?.[1] || '').trim().toLowerCase()
+    const tokenFormFactor = (tokenMatch?.[2] || '').trim().toLowerCase()
+    const tokenModel = (tokenMatch?.[3] || '').trim()
+
+    const osName = tokenOs === 'ios' ? 'iOS' : tokenOs === 'android' ? 'Android' : fallbackOsName
+    const deviceType: UserDevice['deviceType'] = tokenFormFactor === 'tablet'
+      ? 'tablet'
+      : tokenFormFactor === 'phone'
+        ? 'phone'
+        : fallbackDeviceType
+    const hardwareName = osName === 'iOS'
+      ? deviceType === 'tablet' ? 'iPad' : 'iPhone'
+      : osName === 'Android'
+        ? deviceType === 'tablet' ? 'Android 平板' : 'Android 手机'
+        : deviceType === 'computer' ? `${osName} 电脑` : '当前设备'
+    const deviceName = tokenModel
+      ? EMULATOR_MODEL_PATTERN.test(tokenModel)
+        ? (deviceType === 'tablet' ? 'Android 平板模拟器' : 'Android 模拟器')
+        : tokenModel
+      : hardwareName
+
+    return {
+      deviceName,
+      deviceType,
+      browserName: 'Lexi App',
+      osName,
+      userAgent,
+    }
+  }
+
   const browserName = /MicroMessenger/i.test(userAgent)
     ? '微信浏览器'
     : /Edg\//i.test(userAgent)
@@ -130,18 +168,18 @@ function describeCurrentDevice(): DeviceDescription {
         ? 'Android 手机'
         : android
           ? 'Android 平板'
-          : osName === 'macOS'
+          : fallbackOsName === 'macOS'
             ? 'Mac'
-            : osName === 'Windows'
+            : fallbackOsName === 'Windows'
               ? 'Windows 电脑'
-              : osName === 'Linux'
+              : fallbackOsName === 'Linux'
                 ? 'Linux 电脑'
                 : '当前设备'
   return {
     deviceName: `${hardwareName} · ${browserName}`,
-    deviceType,
+    deviceType: fallbackDeviceType,
     browserName,
-    osName,
+    osName: fallbackOsName,
     userAgent,
   }
 }

@@ -222,12 +222,14 @@ function loadDraft(storageKey: string): WritingDraftV4 | null {
 }
 
 function downloadMarkdown(filename: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
+  void import('@/lib/nativeRuntime').then(({ downloadOrShareTextFile }) =>
+    downloadOrShareTextFile({
+      fileName: filename,
+      content,
+      mimeType: 'text/markdown;charset=utf-8',
+      title: filename,
+    }),
+  )
 }
 
 function safeFilePart(value: string): string {

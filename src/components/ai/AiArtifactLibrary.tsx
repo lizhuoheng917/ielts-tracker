@@ -38,17 +38,13 @@ import {
 } from '@/components/ui/dialog'
 import { toLocalDate } from '@/lib/localDate'
 import { useAiArtifactStore } from '@/stores/aiArtifactStore'
+import { downloadOrShareTextFile } from '@/lib/nativeRuntime'
 
 type ArtifactFilter = 'all' | AiArtifactKindV2
 const PAGE_SIZE = 6
 
 function downloadText(filename: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
+  void downloadOrShareTextFile({ fileName: filename, content, mimeType: type, title: filename })
 }
 
 function artifactTypeLabel(kind: AiArtifactKindV2) {

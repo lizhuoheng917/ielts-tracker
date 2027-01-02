@@ -5,10 +5,11 @@ import {
   recoverPendingLocalMutation,
 } from '@/data/localMutationJournal'
 import { installTrackerRuntimeTelemetry } from '@/lib/runtimeTelemetry'
+import { isNativeApp } from '@/lib/nativeRuntime'
 import { registerTrackerServiceWorker, TRACKER_SW_URL } from '@/lib/pwaRuntime'
 
 installTrackerRuntimeTelemetry()
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if (!isNativeApp() && 'serviceWorker' in navigator && import.meta.env.PROD) {
   registerTrackerServiceWorker(TRACKER_SW_URL)
 }
 

@@ -17,6 +17,7 @@ import { ensureAiArtifactRepositoryInitialized } from '@/stores/aiArtifactStore'
 import { usePlanStore } from '@/stores/planStore'
 
 export async function renderApp(recoveryReport: LocalRecoveryReport) {
+  ;(window as Window & { __LEXI_TRACKER_CLEAR_BOOT_TIMERS__?: () => void }).__LEXI_TRACKER_CLEAR_BOOT_TIMERS__?.()
   const root = createRoot(document.getElementById('root')!)
   const renderRoot = (content: ReactNode) => {
     root.render(

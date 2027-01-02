@@ -5,9 +5,11 @@ import { useEffect } from 'react'
 import { appRoutes, WritingFeedbackPage } from '@/app/navigation'
 import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
+import { NativeUpdateDialog } from '@/components/native/NativeUpdateDialog'
 import { TrackerShadowSyncBridge } from '@/components/sync/TrackerShadowSyncBridge'
 import { WorkspaceConfigSyncBridge } from '@/features/workspace/WorkspaceConfigSyncBridge'
 import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider'
+import { initNativeShell } from '@/lib/nativeRuntime'
 import { useAuth } from '@/auth/authContext'
 import { authModeForPath, safeAuthReturnPath } from '@/auth/authRouting'
 import { shouldHandleTrackerEmailConfirmation } from '@/auth/emailConfirmation'
@@ -96,10 +98,13 @@ function AuthGate() {
 }
 
 function App() {
+  useEffect(() => initNativeShell(), [])
+
   return (
     <BrowserRouter>
       <ThemeHandler />
       <AuthGate />
+      <NativeUpdateDialog />
     </BrowserRouter>
   )
 }

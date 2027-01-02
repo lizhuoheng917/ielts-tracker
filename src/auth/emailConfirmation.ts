@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 
 import { authConfiguration } from '@/auth/runtimeConfiguration'
+import { resolveTrackerPublicOrigin } from '@/lib/nativeRuntime'
 
 export const trackerEmailConfirmationPath = '/auth/confirmed'
 
@@ -89,8 +90,8 @@ export function shouldHandleTrackerEmailConfirmation(
   return isTrackerEmailConfirmationRoute(location) || isTrackerEmailConfirmationCallback(location)
 }
 
-export function trackerEmailConfirmationRedirectUrl(origin: string = window.location.origin): string {
-  return new URL(trackerEmailConfirmationPath, `${new URL(origin).origin}/`).toString()
+export function trackerEmailConfirmationRedirectUrl(origin: string = resolveTrackerPublicOrigin()): string {
+  return new URL(trackerEmailConfirmationPath, `${new URL(resolveTrackerPublicOrigin(origin)).origin}/`).toString()
 }
 
 export function inspectTrackerEmailConfirmationUrl(

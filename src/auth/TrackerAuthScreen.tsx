@@ -23,6 +23,7 @@ import {
   safeAuthReturnPath,
   type TrackerAuthMode,
 } from '@/auth/authRouting'
+import { resolveTrackerPublicOrigin } from '@/lib/nativeRuntime'
 import {
   completeTrackerEmailConfirmationFromUrl,
   inspectTrackerEmailConfirmationUrl,
@@ -37,6 +38,7 @@ import {
 import { consumeDeviceEvictedNotice } from '@/auth/devicePresence'
 import { safeAuthErrorMessage } from '@/auth/authErrors'
 import { BrandMark } from '@/components/brand/brand-mark'
+import { TrackerLoadingView } from '@/components/loading/TrackerLoadingView'
 import {
   browserHostname,
   legacyMigrationTargetForHostname,
@@ -108,13 +110,10 @@ function AuthVisual() {
 
 export function TrackerAuthLoading() {
   return (
-    <main className="grid min-h-dvh place-items-center bg-[radial-gradient(circle_at_12%_8%,oklch(0.72_0.17_282/0.16),transparent_31rem),radial-gradient(circle_at_88%_92%,oklch(0.82_0.13_210/0.16),transparent_28rem),oklch(0.98_0.008_275)] px-5">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <BrandMark className="size-12" />
-        <LoaderCircle className="size-6 animate-spin text-primary" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">正在恢复你的学习空间…</p>
-      </div>
-    </main>
+    <TrackerLoadingView
+      title="正在恢复你的学习空间…"
+      subtitle="正在连接云端与本机记录"
+    />
   )
 }
 
@@ -295,7 +294,7 @@ export function TrackerAuthScreen({
           setMessage('账户已创建，请打开验证邮件完成确认后再登录。')
         }
       } else {
-        const resetUrl = new URL('/login', window.location.origin)
+        const resetUrl = new URL('/login', resolveTrackerPublicOrigin())
         if (returnPath !== '/') resetUrl.searchParams.set('returnTo', returnPath)
         const result = await sendPasswordReset(normalizedEmail, resetUrl.toString())
         if (!result.ok) {

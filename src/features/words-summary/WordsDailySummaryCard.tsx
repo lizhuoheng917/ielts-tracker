@@ -39,6 +39,8 @@ function SummaryMetric({ label, value }: { label: string; value: string }) {
   )
 }
 
+import { isNativeApp, openLexiWordsAppOrWeb } from '@/lib/nativeRuntime'
+
 function WordsLink({ wordsUrl }: { wordsUrl: string | null }) {
   if (!wordsUrl) {
     return <p className="text-xs text-muted-foreground">Words 地址待配置</p>
@@ -49,6 +51,11 @@ function WordsLink({ wordsUrl }: { wordsUrl: string | null }) {
       href={wordsUrl}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={(event) => {
+        if (!isNativeApp()) return
+        event.preventDefault()
+        void openLexiWordsAppOrWeb(wordsUrl)
+      }}
       className={buttonVariants({ variant: 'outline', size: 'sm' })}
     >
       打开 Words

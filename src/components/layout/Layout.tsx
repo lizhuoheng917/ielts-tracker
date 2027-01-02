@@ -40,7 +40,7 @@ export function Layout() {
         aria-hidden="true"
       />
 
-      <div className="hidden md:block">
+      <div className="hidden min-[900px]:block">
         <Sidebar />
       </div>
 
@@ -49,9 +49,9 @@ export function Layout() {
         id="main-content"
         tabIndex={-1}
         aria-label={pageTitle}
-        className="relative min-h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] md:ml-64 md:pt-0"
+        className="relative min-h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] min-[900px]:ml-64 min-[900px]:pt-0"
       >
-        <div className="mx-auto max-w-6xl p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8 lg:p-8">
+        <div className="mx-auto max-w-6xl p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] min-[900px]:pb-8 lg:p-8">
           <PwaOfflineBanner />
           <PwaInstallCard />
           <Suspense fallback={<RouteFallback />}>
@@ -62,7 +62,7 @@ export function Layout() {
         </div>
       </main>
 
-      <div className="md:hidden">
+      <div className="min-[900px]:hidden">
         <MobileNav />
       </div>
 
