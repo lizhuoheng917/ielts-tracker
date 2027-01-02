@@ -36,7 +36,7 @@ function taskCopy(task: LearnerAiTask): { title: string; detail: string; action:
     return {
       title: `正在生成${task.label}`,
       detail: isNativeApp()
-        ? '生成中请保持应用在前台，完成后会在这里提示。'
+        ? '已开启后台保活，切到其他应用也会尽量保持生成。'
         : '你可以继续浏览，完成后会在这里提示。',
       action: '返回查看',
     }

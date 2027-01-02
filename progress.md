@@ -15,12 +15,18 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 最新签名包（`v0.2.0` / `versionCode 3`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，APK Signature Scheme v3）
-- 最新 SHA-256：`f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`
+- 最新签名包（`v0.2.2` / `versionCode 5`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，APK Signature Scheme v3）
+- 最新 SHA-256：`35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.0-3.apk`
-- 历史版本：`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.2-5.apk`
+- 历史版本：`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.2.2 深度写作保活、iOS PWA 通知检测与设置弹窗化（已完成）
+- [x] Android 后台保活与完成通知：新增 `AiKeepAliveService`（`shortService` + `onTimeout` 保护）、`AiKeepAlivePlugin`、`NotificationHelper.CHANNEL_AI_PROGRESS`，前端 `src/lib/nativeAiKeepAlive.ts`（引用计数 + Web Screen Wake Lock + 后台完成通知）接入 `learnerAiTaskCoordinator.ts`
+- [x] Web/iOS 主屏 PWA 系统通知检测：新增 `src/lib/webNotifications.ts` + `src/lib/webNotifications.test.ts`（6 组单测全过），在 `NotificationsProvider` 同步 `webSupport` 并在授权后推送新消息
+- [x] 紧凑通知入口卡片 + 弹窗：重构 `NotificationsSettingsCard.tsx` 为单行入口卡片（点击打开滚动弹窗，含快捷时间预设 `08:00/12:30/20:00/21:30`、收件箱快捷按钮、恢复默认及 `DialogFooter` `mx-0 mb-0` 边距修复）
+- [x] 发布与核验：`npm run verify:release`（365 文件 0 warning / 0 error）+ `verify-sw-contract` 全绿；Tracker Web 部署 `https://abb10614.ielts-tracker-6km.pages.dev`；避开 `v0.2.1-4` 同名 `immutable` 缓存问题，升至 `v0.2.2 (5)` 并实测公网清单与 APK 字节数完全一致（`11125518` bytes）；云安卓 `127.0.0.1:15555` 核验弹窗完全不透明、底栏边距清晰、0 应用崩溃
 
 ## v0.2.0 Phase 2 信息提醒与通知中心（已完成）
 - [x] 原生通知引擎完整移植：`NotificationHelper`、`NotificationAlarmReceiver`、`NotificationBootReceiver`、`NotificationSyncWorker`（15m 后台拉取，`p_product='tracker'`，独立 `lexi_tracker_notifications` / `lexi_tracker_push_sync`）、`AppNotificationsPlugin`、`ic_stat_lexi` 图标与 `POST_NOTIFICATIONS` / `RECEIVE_BOOT_COMPLETED` 权限

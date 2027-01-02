@@ -28,6 +28,7 @@ public final class NotificationHelper {
     public static final String CHANNEL_STREAK_GUARD = "ch_streak_guard_v2";
     public static final String CHANNEL_APP_UPDATE = "ch_app_update_v2";
     public static final String CHANNEL_ANNOUNCEMENTS = "ch_announcements_v2";
+    public static final String CHANNEL_AI_PROGRESS = "ch_ai_progress_v1";
 
     public static final String EXTRA_ROUTE = "lexi_tracker_notification_route";
     public static final String EXTRA_NOTIFICATION_ID = "lexi_tracker_notification_id";
@@ -81,6 +82,16 @@ public final class NotificationHelper {
             "官方公告与功能上新",
             "功能更新、备考提示与重要维护通知"
         );
+        NotificationChannel aiProgress = new NotificationChannel(
+            CHANNEL_AI_PROGRESS,
+            "AI 后台生成进度",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        aiProgress.setDescription("AI 深度写作分析进行时保持后台连接");
+        aiProgress.enableVibration(false);
+        aiProgress.enableLights(false);
+        aiProgress.setShowBadge(false);
+        manager.createNotificationChannel(aiProgress);
     }
 
     private static void createChannel(NotificationManager manager, String id, String name, String description) {

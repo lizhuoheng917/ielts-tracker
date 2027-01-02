@@ -4,6 +4,11 @@ import type { AiArtifactAccessV2 } from './artifactRepository'
 import { AiGatewayError, type AiGatewayErrorCode, type ManagedAiPurpose } from './gateway'
 import { STORAGE_PREFIX } from '@/lib/constants'
 import {
+  acquireAiKeepAlive,
+  notifyAiCompletedInBackground,
+  releaseAiKeepAlive,
+} from '@/lib/nativeAiKeepAlive'
+import {
   executeReadOnlyAi,
   type ReadOnlyAiExecutionRequest,
   type ReadOnlyAiExecutionResult,
@@ -374,6 +379,7 @@ export function createLearnerAiTaskCoordinator(
       })
 
       const completion = (async (): Promise<LearnerAiTask<TPurpose>> => {
+        acquireAiKeepAlive(options.label)
         try {
           const result = await execute({ ...options.request, signal: controller.signal })
           const current = readTask<TPurpose>(options.key)
@@ -402,6 +408,7 @@ export function createLearnerAiTaskCoordinator(
             }) ?? copyTask(task)
           }
           forgetAwaitingOutcome(options.key)
+          notifyAiCompletedInBackground(options.label, options.returnPath)
           return patchTask<TPurpose>(options.key, {
             status: 'succeeded',
             completedAt: now().toISOString(),
@@ -420,6 +427,7 @@ export function createLearnerAiTaskCoordinator(
             noticeDismissed: false,
           }) ?? copyTask(task)
         } finally {
+          releaseAiKeepAlive()
           controllers.delete(options.key)
           inFlight.delete(options.key)
         }

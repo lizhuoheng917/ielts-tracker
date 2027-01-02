@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(AppLauncherPlugin.class);
         registerPlugin(AppNotificationsPlugin.class);
+        registerPlugin(AiKeepAlivePlugin.class);
         super.onCreate(savedInstanceState);
 
         NotificationHelper.ensureChannels(this);

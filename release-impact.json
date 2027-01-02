@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-phase2-notifications-v0.2.0",
+  "release": "2027-01-02-tracker-v0.2.2-keepalive-ios-notif-dialog",
   "Frontend": {
     "status": "changed",
-    "reason": "Shipped Phase 2 notifications & reminders for Lexi Tracker: ported Android native notification engine (NotificationHelper, AlarmReceiver, BootReceiver, 15m WorkManager SyncWorker with product=tracker, AppNotificationsPlugin), added cloud-synced notification preferences, notification inbox modal, bell badges in Sidebar/MobileNav, NotificationsSettingsCard in /settings, and WindowInsetsControllerCompat light/dark system bar contrast sync."
+    "reason": "Added Android shortService AI keep-alive plugin and Web WakeLock wrapper wired into learnerAiTaskCoordinator (with background completion notification); added iOS Standalone PWA and desktop browser Web Notification detection (webNotifications.ts + unit tests); refactored NotificationsSettingsCard into a compact entry card opening a scrollable settings dialog with quick time presets, restore defaults, and clean DialogFooter padding."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Reuses existing production user_notification_preferences table and notification/push-token RPCs which already support product = 'tracker'."
+    "reason": "Reuses existing production Supabase notification preferences table and RPCs with no schema or edge function changes."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "Existing Lexi Control push center already supports targeting tracker campaigns."
+    "reason": "No Lexi Control UI changes required."
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deployed Tracker web bundle and published signed Android v0.2.0 (versionCode 3, sha256=f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f) to isolated lexi-tracker-downloads (/tracker/)."
+    "reason": "Deployed Tracker web bundle (https://abb10614.ielts-tracker-6km.pages.dev) and published signed Android v0.2.2 (versionCode 5, size=11125518, sha256=35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5) to isolated lexi-tracker-downloads (/tracker/)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Passed full npm run verify:release (0 warnings/errors on 362 files), verify-sw-contract, Release APK v3 signature check, cloud Android v0.2.0 verification (home bell, inbox modal, settings navigation, dark-on-light system bars, 0 crashes), and public manifest/APK verification."
+    "reason": "Passed full npm run verify:release (tsc -b, oxlint 0 warnings/errors on 365 files, all Vitest suites including webNotifications.test.ts, vite build, verify-production-bundle), verify-sw-contract, Release APK v3 signature check, public HTTP 200 manifest+APK exact size match (11125518 bytes), and Cloud Android v0.2.2 visual verification (settled opaque dialog, clean footer padding, 0 app crashes)."
   }
 }

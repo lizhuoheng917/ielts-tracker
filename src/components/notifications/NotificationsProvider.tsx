@@ -20,6 +20,7 @@ import {
   fetchAppNotifications,
   getNativeNotificationPermission,
   getNotificationDeviceId,
+  isTimeInQuietHours,
   issuePushPullToken,
   loadCloudNotificationPreferences,
   loadLocalNotificationPreferences,
@@ -37,18 +38,27 @@ import {
   type NotificationPreferences,
 } from '@/lib/nativeNotifications'
 import { isNativeApp } from '@/lib/nativeRuntime'
+import {
+  getWebNotificationSupport,
+  requestWebNotificationPermission,
+  showWebNotification,
+  type WebNotificationSupport,
+} from '@/lib/webNotifications'
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, user } = useAuth()
   const navigate = useNavigate()
   const [prefs, setPrefs] = useState<NotificationPreferences>(() => loadLocalNotificationPreferences())
   const [permission, setPermission] = useState<NotificationPermissionStatus | null>(null)
+  const [webSupport, setWebSupport] = useState<WebNotificationSupport>(() => getWebNotificationSupport())
   const [notifications, setNotifications] = useState<AppInboxNotification[]>([])
   const [inboxOpen, setInboxOpen] = useState(false)
   const [loadingInbox, setLoadingInbox] = useState(false)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const deviceIdRef = useRef<string>(getNotificationDeviceId())
   const prevUserIdRef = useRef<string | null>(null)
+  const prefsRef = useRef<NotificationPreferences>(prefs)
+  prefsRef.current = prefs
 
   const handleDeepLink = useCallback((route: string) => {
     const target = resolveNotificationActionTarget(route)
@@ -60,6 +70,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [navigate])
 
   const refreshPermission = useCallback(async () => {
+    setWebSupport(getWebNotificationSupport())
     const next = await getNativeNotificationPermission()
     setPermission(next)
     return next
@@ -73,6 +84,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
     return next
   }, [prefs])
+
+  const requestWebPermission = useCallback(async () => {
+    const next = await requestWebNotificationPermission()
+    setWebSupport(next)
+    return next
+  }, [])
 
   const refreshInbox = useCallback(async () => {
     if (authStatus !== 'signed-in' || !user?.id) {
@@ -90,6 +107,30 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         for (const item of list) {
           if (item.isNew) {
             void postNativeRemoteNotification(item)
+          }
+        }
+      } else {
+        const support = getWebNotificationSupport()
+        const currentPrefs = prefsRef.current
+        const now = new Date()
+        const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+        const quiet = isTimeInQuietHours(hhmm, currentPrefs)
+        if (support.supported && support.permission === 'granted' && currentPrefs.masterEnabled && !quiet) {
+          for (const item of list) {
+            if (!item.isNew || item.readAt) continue
+            const allowed = item.category === 'app_update'
+              ? currentPrefs.appUpdateEnabled
+              : item.category === 'study_reminder'
+                ? currentPrefs.dailyStudyEnabled
+                : currentPrefs.announcementsEnabled
+            if (allowed) {
+              void showWebNotification({
+                title: item.title,
+                body: item.body,
+                tag: `lexi-tracker-inbox-${item.id}`,
+                route: item.actionRoute,
+              })
+            }
           }
         }
       }
@@ -142,11 +183,25 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       onPermissionChanged: (next) => setPermission(next),
     })
 
+    const syncWebStatus = () => setWebSupport(getWebNotificationSupport())
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncWebStatus()
+        if (isNativeApp()) void refreshPermission()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', syncWebStatus)
+
     void consumePendingNotificationRoute().then((route) => {
       if (route) handleDeepLink(route)
     })
 
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', syncWebStatus)
+    }
   // Run once on mount to wire native listeners and initial schedule.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -206,6 +261,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<NotificationsContextValue>(() => ({
     prefs,
     permission,
+    webSupport,
     notifications,
     unreadCount,
     inboxOpen,
@@ -218,6 +274,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     closeInbox: () => setInboxOpen(false),
     updatePreferences,
     requestPermission,
+    requestWebPermission,
     refreshPermission,
     refreshInbox,
     markAsRead,
@@ -233,9 +290,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     refreshInbox,
     refreshPermission,
     requestPermission,
+    requestWebPermission,
     syncStatus,
     unreadCount,
     updatePreferences,
+    webSupport,
   ])
 
   return (

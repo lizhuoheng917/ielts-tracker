@@ -5,10 +5,12 @@ import type {
   NotificationPermissionStatus,
   NotificationPreferences,
 } from '@/lib/nativeNotifications'
+import type { WebNotificationSupport } from '@/lib/webNotifications'
 
 export interface NotificationsContextValue {
   prefs: NotificationPreferences
   permission: NotificationPermissionStatus | null
+  webSupport: WebNotificationSupport
   notifications: AppInboxNotification[]
   unreadCount: number
   inboxOpen: boolean
@@ -18,6 +20,7 @@ export interface NotificationsContextValue {
   closeInbox: () => void
   updatePreferences: (patch: Partial<NotificationPreferences>) => Promise<void>
   requestPermission: () => Promise<NotificationPermissionStatus | null>
+  requestWebPermission: () => Promise<WebNotificationSupport>
   refreshPermission: () => Promise<NotificationPermissionStatus | null>
   refreshInbox: () => Promise<void>
   markAsRead: (item: AppInboxNotification) => Promise<void>
