@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-v0.2.4-self-hosted-web-ota",
+  "release": "2027-01-03-tracker-v0.2.5-ota.1-push-click-ack-and-resume-refresh",
   "Frontend": {
     "status": "changed",
-    "reason": "Added Capacitor 7 self-hosted silent Web OTA runtime (nativeWebOta.ts, NativeWebOtaBanner.tsx for urgent hotfixes only, unit tests) with Option 1 next-cold-start activation and healthy-boot confirmation; updated functions/downloads/[[path]].js proxy to serve web-latest.json and versioned OTA zip bundles."
+    "reason": "Fixed ackAppNotification click event payload ('clicked' -> 'click') so Lexi Control CTR tracks Tracker clicks accurately, and added a 30s-throttled visibilitychange inbox refresh when returning to foreground."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "No Supabase schema or edge function changes required; OTA assets are hosted on isolated Cloudflare Pages project lexi-tracker-downloads."
+    "reason": "Supabase ack_app_notification RPC already expects 'click'."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "No Lexi Control UI changes required."
+    "reason": "Lexi Control changes are shipped independently from lexi-ielts."
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deploying Tracker web bundle, Android v0.2.4 (versionCode 7) base APK with WebBundleUpdaterPlugin, and baseline web-latest.json (0.2.4-base)."
+    "reason": "Deploying Tracker web bundle (ielts-tracker-6km) and silent Web OTA 0.2.5-ota.1 (lexi-tracker-downloads)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Running full npm run verify:release, verify-sw-contract, Release APK v3 signature check, and public HTTP 200 manifest+APK+OTA zip size checks (Cloud Android screenshot skipped per user request)."
+    "reason": "Running npm run verify:release and live OTA zip integrity verification."
   }
 }

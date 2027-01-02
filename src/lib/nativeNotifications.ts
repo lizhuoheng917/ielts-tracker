@@ -584,7 +584,7 @@ export async function fetchAppNotifications(options: {
 export async function ackAppNotification(
   campaignId: string,
   deviceId: string,
-  event: 'read' | 'clicked',
+  event: 'read' | 'click',
 ): Promise<void> {
   try {
     const { supabase } = await import('@/lib/supabase')

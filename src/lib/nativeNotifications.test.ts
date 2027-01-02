@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+const rpcMock = vi.fn().mockResolvedValue({ data: null, error: null })
+vi.mock('@/lib/supabase', () => ({
+  supabase: { rpc: rpcMock },
+}))
 
 import {
+  ackAppNotification,
   buildLocalNotificationSchedule,
   DEFAULT_NOTIFICATION_PREFERENCES,
   isTimeInQuietHours,
@@ -66,5 +72,15 @@ describe('nativeNotifications (Tracker)', () => {
     expect(resolveNotificationActionTarget('update')).toEqual({ kind: 'route', path: '/settings' })
     expect(resolveNotificationActionTarget('home')).toEqual({ kind: 'route', path: '/' })
     expect(resolveNotificationActionTarget('unknown')).toEqual({ kind: 'route', path: '/' })
+  })
+
+  it('sends click (not clicked) to ack_app_notification RPC', async () => {
+    rpcMock.mockClear()
+    await ackAppNotification('campaign-1', 'android-dev', 'click')
+    expect(rpcMock).toHaveBeenCalledWith('ack_app_notification', {
+      p_campaign_id: 'campaign-1',
+      p_device_id: 'android-dev',
+      p_event: 'click',
+    })
   })
 })

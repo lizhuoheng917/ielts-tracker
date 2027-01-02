@@ -57,6 +57,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const deviceIdRef = useRef<string>(getNotificationDeviceId())
   const prevUserIdRef = useRef<string | null>(null)
+  const lastInboxFetchAtRef = useRef(0)
   const prefsRef = useRef<NotificationPreferences>(prefs)
   prefsRef.current = prefs
 
@@ -97,6 +98,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return
     }
     setLoadingInbox(true)
+    lastInboxFetchAtRef.current = Date.now()
     try {
       const list = await fetchAppNotifications({
         deviceId: deviceIdRef.current,
@@ -168,7 +170,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const nowIso = new Date().toISOString()
     setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, readAt: n.readAt ?? nowIso, clickedAt: nowIso, isNew: false } : n)))
     if (authStatus === 'signed-in' && user?.id) {
-      await ackAppNotification(item.id, deviceIdRef.current, 'clicked')
+      await ackAppNotification(item.id, deviceIdRef.current, 'click')
     }
     setInboxOpen(false)
     handleDeepLink(item.actionRoute)
@@ -250,6 +252,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     void bootstrapAccountNotifications()
     return () => {
       cancelled = true
+    }
+  }, [authStatus, refreshInbox, user?.id])
+
+  useEffect(() => {
+    if (authStatus !== 'signed-in' || !user?.id) return
+    const onForegroundResume = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastInboxFetchAtRef.current >= 30_000) {
+        void refreshInbox()
+      }
+    }
+    document.addEventListener('visibilitychange', onForegroundResume)
+    return () => {
+      document.removeEventListener('visibilitychange', onForegroundResume)
     }
   }, [authStatus, refreshInbox, user?.id])
 
