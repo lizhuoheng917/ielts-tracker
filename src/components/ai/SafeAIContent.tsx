@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 
+import { isNativeApp, openExternalUrl } from '@/lib/nativeRuntime'
 import { cn } from '@/lib/utils'
 import { sanitizeAIExternalUrl } from './safeAIUrl'
 
@@ -28,6 +29,13 @@ function SafeLink({
       href={safeHref}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={(event) => {
+        props.onClick?.(event)
+        if (!event.defaultPrevented && isNativeApp()) {
+          event.preventDefault()
+          void openExternalUrl(safeHref)
+        }
+      }}
       className="break-words font-medium text-primary underline decoration-primary/35 underline-offset-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}

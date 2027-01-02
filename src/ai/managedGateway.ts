@@ -136,6 +136,16 @@ export function mapAiGatewayHttpStatus(status: number, payload?: unknown): AiGat
   if (status === 401) {
     return new AiGatewayError('UNAUTHORIZED', '请先登录 Lexi 账号，再使用内置 AI。', false, status, undefined, outcomeUnknown)
   }
+  if (status === 403 && gatewayCode === 'origin_not_allowed') {
+    return new AiGatewayError(
+      'FORBIDDEN',
+      '当前访问来源未获 AI 服务许可，请确认已更新至最新版 Lexi Tracker 或从官方域名打开。',
+      false,
+      status,
+      undefined,
+      outcomeUnknown,
+    )
+  }
   if (status === 403) {
     return new AiGatewayError('FORBIDDEN', '当前账号暂时无法使用 Lexi 内置 AI。', false, status, undefined, outcomeUnknown)
   }
@@ -212,27 +222,78 @@ async function mapInvokeError(
   return new AiGatewayError('SERVICE_UNAVAILABLE', 'Lexi 内置 AI 暂时不可用，请稍后再试。', true, undefined, undefined, true)
 }
 
+const SESSION_EXPIRY_BUFFER_SECONDS = 60
+
+interface IdentityAuthClient {
+  getSession: () => Promise<{
+    data: { session: { access_token?: string | null; expires_at?: number | null } | null }
+    error: unknown
+  }>
+  refreshSession: () => Promise<{
+    data: { session: { access_token?: string | null } | null }
+    error: unknown
+  }>
+  getUser: (jwt: string) => Promise<{
+    data: { user: { id: string } | null }
+    error: { status?: number } | null
+  }>
+}
+
+export async function resolveVerifiedIdentityWithRefresh(
+  auth: IdentityAuthClient,
+  nowMs: number = Date.now(),
+): Promise<VerifiedManagedAiIdentity | null> {
+  const { data: sessionData, error: sessionError } = await auth.getSession()
+  if (sessionError || !sessionData.session?.access_token) return null
+
+  let accessToken = sessionData.session.access_token
+  const expiresAt = typeof sessionData.session.expires_at === 'number'
+    ? sessionData.session.expires_at
+    : null
+  if (expiresAt !== null && expiresAt - Math.floor(nowMs / 1_000) <= SESSION_EXPIRY_BUFFER_SECONDS) {
+    const { data: refreshed, error: refreshError } = await auth.refreshSession()
+    if (!refreshError && refreshed.session?.access_token) {
+      accessToken = refreshed.session.access_token
+    }
+  }
+
+  const verifyToken = async (token: string) => {
+    const { data, error } = await auth.getUser(token)
+    if (error) {
+      const status = typeof error.status === 'number' ? error.status : undefined
+      if (status === 401 || status === 403) return { unauthorized: true as const, identity: null }
+      throw new AiGatewayError(
+        'NETWORK_ERROR',
+        '暂时无法向账号服务确认当前身份，请稍后重试。',
+        true,
+        status,
+      )
+    }
+    if (!data.user) return { unauthorized: true as const, identity: null }
+    return {
+      unauthorized: false as const,
+      identity: { accountUserId: data.user.id, accessToken: token },
+    }
+  }
+
+  const first = await verifyToken(accessToken)
+  if (!first.unauthorized) return first.identity
+
+  // Background resume on mobile WebView can leave a stale token briefly before
+  // auto-refresh finishes; refresh once before telling the learner to sign in again.
+  const { data: refreshed, error: refreshError } = await auth.refreshSession()
+  const refreshedToken = refreshed.session?.access_token
+  if (refreshError || !refreshedToken || refreshedToken === accessToken) return null
+  const retry = await verifyToken(refreshedToken)
+  return retry.identity
+}
+
 const supabaseTransport: ManagedAiGatewayTransport = {
   getVerifiedIdentity: async () => {
     const { supabase } = await import('@/lib/supabase')
     if (!supabase) throw new AiGatewayError('NOT_CONFIGURED', '当前环境尚未连接 Lexi 内置 AI。')
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-      if (sessionError || !sessionData.session?.access_token) return null
-      const accessToken = sessionData.session.access_token
-      const { data, error } = await supabase.auth.getUser(accessToken)
-      if (error) {
-        const status = typeof error.status === 'number' ? error.status : undefined
-        if (status === 401 || status === 403) return null
-        throw new AiGatewayError(
-          'NETWORK_ERROR',
-          '暂时无法向账号服务确认当前身份，请稍后重试。',
-          true,
-          status,
-        )
-      }
-      if (!data.user) return null
-      return { accountUserId: data.user.id, accessToken }
+      return await resolveVerifiedIdentityWithRefresh(supabase.auth)
     } catch (error) {
       if (error instanceof AiGatewayError) throw error
       throw new AiGatewayError('NETWORK_ERROR', '暂时无法向账号服务确认当前身份，请稍后重试。', true)

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { mapAiGatewayHttpStatus } from './managedGateway'
+import { mapAiGatewayHttpStatus, resolveVerifiedIdentityWithRefresh } from './managedGateway'
 
 describe('managed AI gateway error state', () => {
   it('preserves a server-declared unknown outcome instead of flattening it into a normal failure', () => {
@@ -44,5 +44,67 @@ describe('managed AI gateway error state', () => {
       retryable: false,
       outcomeUnknown: false,
     })
+  })
+
+  it('maps origin_not_allowed clearly instead of reporting a generic account restriction', () => {
+    expect(mapAiGatewayHttpStatus(403, {
+      code: 'origin_not_allowed',
+      outcomeUnknown: false,
+    })).toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringMatching(/来源未获 AI 服务许可/),
+      retryable: false,
+    })
+  })
+})
+
+describe('resolveVerifiedIdentityWithRefresh', () => {
+  it('refreshes proactively when the session token is near expiry', async () => {
+    const nowMs = 1_700_000_000_000
+    const refreshSession = vi.fn().mockResolvedValue({
+      data: { session: { access_token: 'fresh-token' } },
+      error: null,
+    })
+    const getUser = vi.fn().mockResolvedValue({
+      data: { user: { id: 'user-123' } },
+      error: null,
+    })
+    const identity = await resolveVerifiedIdentityWithRefresh({
+      getSession: vi.fn().mockResolvedValue({
+        data: { session: { access_token: 'expiring-token', expires_at: 1_700_000_030 } },
+        error: null,
+      }),
+      refreshSession,
+      getUser,
+    }, nowMs)
+
+    expect(refreshSession).toHaveBeenCalledTimes(1)
+    expect(getUser).toHaveBeenCalledWith('fresh-token')
+    expect(identity).toEqual({ accountUserId: 'user-123', accessToken: 'fresh-token' })
+  })
+
+  it('retries once after refreshing when getUser rejects an expired token with 401', async () => {
+    const nowMs = 1_700_000_000_000
+    const refreshSession = vi.fn().mockResolvedValue({
+      data: { session: { access_token: 'refreshed-token' } },
+      error: null,
+    })
+    const getUser = vi.fn()
+      .mockResolvedValueOnce({ data: { user: null }, error: { status: 401 } })
+      .mockResolvedValueOnce({ data: { user: { id: 'user-456' } }, error: null })
+
+    const identity = await resolveVerifiedIdentityWithRefresh({
+      getSession: vi.fn().mockResolvedValue({
+        data: { session: { access_token: 'stale-token', expires_at: 1_700_000_600 } },
+        error: null,
+      }),
+      refreshSession,
+      getUser,
+    }, nowMs)
+
+    expect(refreshSession).toHaveBeenCalledTimes(1)
+    expect(getUser).toHaveBeenNthCalledWith(1, 'stale-token')
+    expect(getUser).toHaveBeenNthCalledWith(2, 'refreshed-token')
+    expect(identity).toEqual({ accountUserId: 'user-456', accessToken: 'refreshed-token' })
   })
 })

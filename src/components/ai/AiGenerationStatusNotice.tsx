@@ -10,6 +10,7 @@ import {
 } from '@/ai/learnerAiTaskCoordinator'
 import { useAiArtifactAccess } from '@/ai/useAiArtifactAccess'
 import { Button } from '@/components/ui/button'
+import { isNativeApp } from '@/lib/nativeRuntime'
 import { cn } from '@/lib/utils'
 
 function taskPriority(task: LearnerAiTask): number {
@@ -34,7 +35,9 @@ function taskCopy(task: LearnerAiTask): { title: string; detail: string; action:
   if (task.status === 'running') {
     return {
       title: `正在生成${task.label}`,
-      detail: '你可以继续浏览，完成后会在这里提示。',
+      detail: isNativeApp()
+        ? '生成中请保持应用在前台，完成后会在这里提示。'
+        : '你可以继续浏览，完成后会在这里提示。',
       action: '返回查看',
     }
   }

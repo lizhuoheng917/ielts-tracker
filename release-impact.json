@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-android-phase1",
+  "release": "2027-01-02-tracker-ai-connection-hardening-v0.1.1",
   "Frontend": {
     "status": "changed",
-    "reason": "Added Capacitor 7 native runtime shell, in-app Android update dialog, native file share for markdown exports, Lexi Words app-launch fallback, 900px sidebar breakpoint alignment, LexiApp UA parsing, native email redirect origin pinning, clock-reconciled background timer, and preserved pre-JS lazy-loading splash updates."
+    "reason": "Hardened managed AI gateway identity verification with proactive near-expiry token refresh and single 401 refresh retry, mapped origin_not_allowed clearly, routed SafeAIContent links through Capacitor Browser on native Android, added foreground guidance during active native AI generation, and bumped Android version to 0.1.1 (2)."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "No database schema or Edge Function changes; Tracker Android phase 1 reuses existing Auth, sync, and workspace config APIs."
+    "reason": "Edge Functions live in lexi-ielts repository; lexi-account-delete v9 is deployed with https://localhost allowed, and lexi-ai-gateway CORS + fallback changes are verified there."
   },
   "Admin": {
     "status": "reviewed-not-needed",
@@ -15,10 +15,10 @@
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Published v0.1.0 (code 1) to isolated lexi-tracker-downloads (/tracker/) and deployed ielts-tracker main bundle with functions/downloads/[[path]].js proxy."
+    "reason": "Deployed ielts-tracker web bundle (8a734b4b.ielts-tracker-6km.pages.dev) and published Android v0.1.1 (code 2) to isolated lexi-tracker-downloads (/tracker/, sha256=e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Passed full npm run verify:release, verify-sw-contract, download proxy allowlist check, 5-viewport x 10-route Playwright DOM scan (0 real overflow/clipping), and cloud Android phone/tablet runtime verification with 0 FATAL crashes."
+    "reason": "Passed full npm run verify:release, verify-sw-contract, v3 release APK signature check, cloud Android cold launch for Tracker v0.1.1 and Words (0 FATAL/AndroidRuntime crashes), and live downloads origin verification."
   }
 }
