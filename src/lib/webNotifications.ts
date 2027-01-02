@@ -11,6 +11,7 @@ export interface WebNotificationSupport {
 }
 
 const TRACKER_NOTIFICATION_ICON = '/brand/lexi-tracker-icon-192.png'
+export const WEB_NOTIFICATION_PROMPTED_KEY = 'lexi-tracker-web-notif-prompted-v1'
 
 /**
  * Detects whether the current non-native browser / iOS Standalone PWA supports
@@ -104,4 +105,26 @@ export async function showWebNotification(options: {
     }
   }
   return false
+}
+
+export function shouldShowWebNotificationPrompt(version: string, userId?: string): boolean {
+  const normalized = version.trim()
+  if (!normalized || !userId) return false
+  try {
+    if (typeof localStorage === 'undefined') return false
+    return localStorage.getItem(`${WEB_NOTIFICATION_PROMPTED_KEY}:${userId}`) !== normalized
+  } catch {
+    return false
+  }
+}
+
+export function markWebNotificationPrompted(version: string, userId?: string): void {
+  const normalized = version.trim()
+  if (!normalized || !userId) return
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(`${WEB_NOTIFICATION_PROMPTED_KEY}:${userId}`, normalized)
+  } catch {
+    // Ignore storage errors.
+  }
 }

@@ -100,7 +100,7 @@ export function PlanAiGeneratorDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(94vw,56rem)] md:h-[min(86dvh,54rem)]">
-        <DialogHeader className="shrink-0 px-4 pt-4 pb-2 pr-12 md:px-6 md:pt-5">
+        <DialogHeader className="shrink-0 px-4 pt-4 pb-2 pr-12 md:pl-6 md:pr-12 md:pt-5">
           <div className="flex items-center gap-1.5">
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -188,7 +188,7 @@ export function PlanDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
-        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:pl-6 md:pr-12">
           <DialogTitle className="flex items-center gap-2">
             <ListTodo className="h-5 w-5 text-primary" aria-hidden="true" />
             计划详情

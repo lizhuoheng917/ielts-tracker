@@ -7,6 +7,7 @@ export const NOTIFICATION_PRODUCT = 'tracker' as const
 export const NOTIFICATION_PREFS_STORAGE_KEY = 'lexi-tracker-notif-prefs-v1'
 export const NOTIFICATION_DEVICE_ID_STORAGE_KEY = 'lexi-tracker-notif-device-id-v1'
 export const PUSH_PULL_TOKEN_STORAGE_KEY = 'lexi-tracker-push-pull-token-v1'
+export const NOTIFICATION_PROMPTED_VERSION_KEY = 'lexi-tracker-notif-prompted-version-v1'
 
 export const NOTIFICATION_CHANNELS = {
   dailyStudy: 'ch_daily_study_v2',
@@ -641,5 +642,29 @@ export function subscribeNotificationEvents(handlers: {
   return () => {
     disposed = true
     handles.forEach((h) => void h.remove())
+  }
+}
+
+function getNotificationPromptStorageKey(userId?: string): string {
+  return userId ? `${NOTIFICATION_PROMPTED_VERSION_KEY}:${userId}` : NOTIFICATION_PROMPTED_VERSION_KEY
+}
+
+export function shouldShowNotificationPermissionPrompt(versionCode: number, userId?: string): boolean {
+  if (!Number.isInteger(versionCode) || versionCode <= 0 || !userId) return false
+  try {
+    if (typeof localStorage === 'undefined') return false
+    return localStorage.getItem(getNotificationPromptStorageKey(userId)) !== String(versionCode)
+  } catch {
+    return false
+  }
+}
+
+export function markNotificationPermissionPrompted(versionCode: number, userId?: string): void {
+  if (!Number.isInteger(versionCode) || versionCode <= 0 || !userId) return
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(getNotificationPromptStorageKey(userId), String(versionCode))
+  } catch {
+    // Ignore storage errors.
   }
 }

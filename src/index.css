@@ -335,6 +335,40 @@
   ::selection {
     background: oklch(0.437 0.18 275 / 20%);
   }
+
+  /* iOS Safari / Android WebView 原生日期与时间输入框归一化，避免居中偏移与宽度溢出 */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    text-align: left;
+    line-height: 1.25;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value {
+    margin: 0;
+    min-height: 1.25em;
+    display: flex;
+    align-items: center;
+    text-align: left;
+  }
+
+  input[type="date"]::-webkit-datetime-edit,
+  input[type="time"]::-webkit-datetime-edit,
+  input[type="datetime-local"]::-webkit-datetime-edit {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    line-height: 1.25;
+  }
 }
 
 @keyframes sidebar-item-in {

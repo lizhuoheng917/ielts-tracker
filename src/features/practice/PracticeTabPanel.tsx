@@ -288,7 +288,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
         )}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor={`practice-${type}-date-from`} className="text-xs text-muted-foreground">开始日期</Label>
             <Input
               id={`practice-${type}-date-from`}
@@ -299,7 +299,7 @@ export function TabPanel({ type, onAdd }: { type: PracticeType; onAdd: () => voi
               onChange={(event) => setDateFrom(event.target.value)}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor={`practice-${type}-date-to`} className="text-xs text-muted-foreground">结束日期</Label>
             <Input
               id={`practice-${type}-date-to`}

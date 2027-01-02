@@ -360,7 +360,7 @@ export default function Settings() {
                     if (value) setExamDate(value)
                     else clearExamDate()
                   }}
-                  className="h-10"
+                  className="h-10 min-w-0"
                 />
                 <div
                   role="status"
@@ -604,7 +604,7 @@ export default function Settings() {
 
       <Dialog open={examGoalsDialogOpen} onOpenChange={setExamGoalsDialogOpen}>
         <DialogContent className="flex max-h-[min(90dvh,46rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-border py-4 pl-4 pr-12 sm:pl-5 sm:pr-12">
             <DialogTitle>管理考试目标与倒计时</DialogTitle>
             <DialogDescription>
               自定义主目标名称，并添加最多 {MAX_COUNTDOWN_MILESTONES} 个附加倒计时节点（如六级、期末考、复试）。
@@ -679,7 +679,7 @@ export default function Settings() {
                   value={milestoneDateDraft}
                   disabled={workspaceConfig.milestones.length >= MAX_COUNTDOWN_MILESTONES}
                   onChange={(event) => setMilestoneDateDraft(event.target.value)}
-                  className="h-9"
+                  className="h-9 min-w-0"
                 />
                 <Button
                   type="button"
@@ -710,7 +710,7 @@ export default function Settings() {
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
+          <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border px-4 py-3 sm:px-5">
             <Button type="button" onClick={() => setExamGoalsDialogOpen(false)}>
               完成
             </Button>
@@ -731,7 +731,7 @@ export default function Settings() {
 
       <Dialog open={homepagePersonalizationOpen} onOpenChange={setHomepagePersonalizationOpen}>
         <DialogContent className="flex max-h-[min(90dvh,48rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,38rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-border py-4 pl-4 pr-12 sm:pl-5 sm:pr-12">
             <DialogTitle>主页个性化</DialogTitle>
             <DialogDescription>主标题和数据概览固定显示；调整其他功能卡片的显示和排列顺序。</DialogDescription>
           </DialogHeader>
@@ -807,7 +807,7 @@ export default function Settings() {
             </ol>
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
+          <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border px-4 py-3 sm:px-5">
             <Button type="button" variant="ghost" onClick={resetDashboardCards} className="w-full sm:w-auto">
               <RotateCcw aria-hidden="true" />
               恢复默认

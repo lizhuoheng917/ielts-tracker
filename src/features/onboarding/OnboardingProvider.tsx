@@ -123,8 +123,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       dismissChecklist,
       guestBannerDismissed,
       dismissGuestBanner,
+      hasActiveOnboardingModal: activeModal !== null,
     }),
     [
+      activeModal,
       checklistDismissed,
       dismissChecklist,
       dismissGuestBanner,

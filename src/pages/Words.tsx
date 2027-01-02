@@ -692,7 +692,7 @@ export default function Words() {
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="word-date-from" className="text-xs text-muted-foreground">开始日期</Label>
                   <Input
                     id="word-date-from"
@@ -703,7 +703,7 @@ export default function Words() {
                     onChange={(event) => setDateFrom(event.target.value)}
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="word-date-to" className="text-xs text-muted-foreground">结束日期</Label>
                   <Input
                     id="word-date-to"

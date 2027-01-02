@@ -863,7 +863,7 @@ export default function Dashboard() {
 
       <Dialog open={aiSuggestionOpen} onOpenChange={setAiSuggestionOpen}>
         <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,42rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:pl-6 md:pr-12">
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="size-5 text-primary" aria-hidden="true" />
               今日学习建议
@@ -909,7 +909,7 @@ export default function Dashboard() {
 
       <Dialog open={planDetailOpen} onOpenChange={setPlanDetailOpen}>
         <DialogContent className="flex max-h-[85dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,36rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:pl-6 md:pr-12">
             <DialogTitle className="flex items-center gap-2">
               <ListTodo className="size-5 text-primary" aria-hidden="true" />
               计划详情

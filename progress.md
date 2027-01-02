@@ -15,12 +15,19 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 最新签名包（`v0.2.2` / `versionCode 5`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，APK Signature Scheme v3）
-- 最新 SHA-256：`35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`
+- 最新签名包（`v0.2.3` / `versionCode 6`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，`11126810` bytes，APK Signature Scheme v3）
+- 最新 SHA-256：`8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.2-5.apk`
-- 历史版本：`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.3-6.apk`
+- 历史版本：`v0.2.2 (5)` SHA-256 `35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`；`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.2.3 弹窗防重叠、首次通知引导与 iOS 日期/时间框归一化（已发布，云安卓离线待复测）
+- [x] 通知设置弹窗右上角重叠修复：`NotificationsSettingsCard.tsx` 改用 `showCloseButton={false}` + `DialogHeader` 流内并排「收件箱」与 `DialogClose` 关闭按钮，彻底消除小屏重叠；同步审计并修复 `Settings.tsx`、`WorkspaceSettingsCard.tsx`、`PlanDialogs.tsx`、`PlanFormDialog.tsx`、`WordsPlanIntentDialog.tsx`、`Dashboard.tsx` 中 `sm:pr-12`/`md:pr-12` 留白被覆盖及 `p-0` 弹窗内 `DialogFooter` 缺 `mx-0 mb-0` 问题
+- [x] 初次登录系统通知权限引导：新增 `NotificationPermissionGuideModal.tsx`（挂于 `App.tsx`，通过 `hasActiveOnboardingModal` 避开数据绑定与新用户功能引导弹窗）；`nativeNotifications.ts` 与 `webNotifications.ts` 新增按账号+版本记录的提示状态 helper 及单测（`webNotifications.test.ts`）
+- [x] iPhone Safari / Android WebView 日期与时间框归一化：`input.tsx` 对 `date`/`time`/`datetime-local` 切换 `flex items-center appearance-none overflow-hidden`；`index.css` `@layer base` 归一化 `::-webkit-date-and-time-value` 与 `::-webkit-datetime-edit`；`NotificationsSettingsCard.tsx`、`Settings.tsx`、`PlanFormDialog.tsx`、`PracticeTabPanel.tsx`、`TimerRecordList.tsx`、`Words.tsx` 补齐 `min-w-0` 容器约束与 `text-base sm:text-sm`
+- [x] 门禁、部署与公网核验：`npm run verify:release`（366 文件 0 warning / 0 error）+ `verify-sw-contract` 全绿；Tracker Web 部署 `https://26e72009.ielts-tracker-6km.pages.dev`；Release APK `v0.2.3 (6)` v3 签名并发布至 `lexi-tracker-downloads`（`https://f7ef2372.lexi-tracker-downloads.pages.dev`）；公网 `android-latest.json` 与 `lexi-tracker-v0.2.3-6.apk` 均 `HTTP 200` 且 `Content-Length: 11126810` 严格一致
+- [ ] 云安卓复测暂 blocked：`cloudflared access token` 有效且隧道监听正常，但重启 `cloudflared`（含代理/直连）与重置本机 `adb` 后，远端 `127.0.0.1:15555` 仍返回 `device offline`（疑似 `simon-tw-01` 上的 ReDroid 容器/adbd 需重启），未启动本地 AVD
 
 ## v0.2.2 深度写作保活、iOS PWA 通知检测与设置弹窗化（已完成）
 - [x] Android 后台保活与完成通知：新增 `AiKeepAliveService`（`shortService` + `onTimeout` 保护）、`AiKeepAlivePlugin`、`NotificationHelper.CHANNEL_AI_PROGRESS`，前端 `src/lib/nativeAiKeepAlive.ts`（引用计数 + Web Screen Wake Lock + 后台完成通知）接入 `learnerAiTaskCoordinator.ts`

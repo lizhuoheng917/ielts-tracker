@@ -8,6 +8,7 @@ import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { NativeUpdateDialog } from '@/components/native/NativeUpdateDialog'
 import { NotificationsProvider } from '@/components/notifications/NotificationsProvider'
 import { NotificationsInboxDialog } from '@/components/notifications/NotificationsInboxDialog'
+import { NotificationPermissionGuideModal } from '@/components/notifications/NotificationPermissionGuideModal'
 import { TrackerShadowSyncBridge } from '@/components/sync/TrackerShadowSyncBridge'
 import { WorkspaceConfigSyncBridge } from '@/features/workspace/WorkspaceConfigSyncBridge'
 import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider'
@@ -68,6 +69,7 @@ function TrackerWorkspace() {
           </Route>
         </Routes>
         <NotificationsInboxDialog />
+        <NotificationPermissionGuideModal />
       </OnboardingProvider>
     </NotificationsProvider>
   )

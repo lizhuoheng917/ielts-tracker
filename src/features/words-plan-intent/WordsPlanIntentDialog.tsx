@@ -638,7 +638,7 @@ export function WordsPlanIntentDialog({
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) closeDialog() }}>
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1.5rem)] min-w-0 max-w-[45rem] flex-col gap-0 overflow-hidden overscroll-contain p-0 sm:w-[min(94vw,45rem)]">
-        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6 md:py-5">
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:pl-6 md:pr-12 md:py-5">
           <DialogTitle className="flex items-center gap-2">
             {mode === 'ai'
               ? <Sparkles className="size-5 text-primary" aria-hidden="true" />

@@ -231,7 +231,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
           )}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="timer-date-from" className="text-xs text-muted-foreground">开始日期</Label>
               <Input
                 id="timer-date-from"
@@ -242,7 +242,7 @@ export function RecordList({ onAdd }: { onAdd: () => void }) {
                 onChange={(event) => setDateFrom(event.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="timer-date-to" className="text-xs text-muted-foreground">结束日期</Label>
               <Input
                 id="timer-date-to"

@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as nativeRuntime from '@/lib/nativeRuntime'
-import { getWebNotificationSupport } from '@/lib/webNotifications'
+import {
+  markNotificationPermissionPrompted,
+  NOTIFICATION_PROMPTED_VERSION_KEY,
+  shouldShowNotificationPermissionPrompt,
+} from '@/lib/nativeNotifications'
+import {
+  getWebNotificationSupport,
+  markWebNotificationPrompted,
+  shouldShowWebNotificationPrompt,
+  WEB_NOTIFICATION_PROMPTED_KEY,
+} from '@/lib/webNotifications'
 
 function createMockWindow(options: {
   userAgent: string
@@ -91,5 +101,52 @@ describe('getWebNotificationSupport', () => {
       requiresInstall: false,
       permission: 'default',
     })
+  })
+})
+
+describe('notification permission prompt helpers', () => {
+  const storage = new Map<string, string>()
+
+  afterEach(() => {
+    storage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  function stubLocalStorage() {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, String(value))
+      },
+      removeItem: (key: string) => {
+        storage.delete(key)
+      },
+    })
+  }
+
+  it('tracks native prompted version per user', () => {
+    stubLocalStorage()
+    expect(shouldShowNotificationPermissionPrompt(6, 'user-a')).toBe(true)
+    expect(shouldShowNotificationPermissionPrompt(0, 'user-a')).toBe(false)
+    expect(shouldShowNotificationPermissionPrompt(6, '')).toBe(false)
+
+    markNotificationPermissionPrompted(6, 'user-a')
+    expect(storage.get(`${NOTIFICATION_PROMPTED_VERSION_KEY}:user-a`)).toBe('6')
+    expect(shouldShowNotificationPermissionPrompt(6, 'user-a')).toBe(false)
+    expect(shouldShowNotificationPermissionPrompt(7, 'user-a')).toBe(true)
+    expect(shouldShowNotificationPermissionPrompt(6, 'user-b')).toBe(true)
+  })
+
+  it('tracks web prompted version per user', () => {
+    stubLocalStorage()
+    expect(shouldShowWebNotificationPrompt('v1', 'user-a')).toBe(true)
+    expect(shouldShowWebNotificationPrompt('', 'user-a')).toBe(false)
+    expect(shouldShowWebNotificationPrompt('v1', '')).toBe(false)
+
+    markWebNotificationPrompted('v1', 'user-a')
+    expect(storage.get(`${WEB_NOTIFICATION_PROMPTED_KEY}:user-a`)).toBe('v1')
+    expect(shouldShowWebNotificationPrompt('v1', 'user-a')).toBe(false)
+    expect(shouldShowWebNotificationPrompt('v2', 'user-a')).toBe(true)
+    expect(shouldShowWebNotificationPrompt('v1', 'user-b')).toBe(true)
   })
 })

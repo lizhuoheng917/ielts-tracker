@@ -6,6 +6,7 @@ export interface TrackerOnboardingContextValue {
   dismissChecklist: () => void
   guestBannerDismissed: boolean
   dismissGuestBanner: () => void
+  hasActiveOnboardingModal: boolean
 }
 
 const noop = () => undefined
@@ -16,6 +17,7 @@ export const TrackerOnboardingContext = createContext<TrackerOnboardingContextVa
   dismissChecklist: noop,
   guestBannerDismissed: false,
   dismissGuestBanner: noop,
+  hasActiveOnboardingModal: false,
 })
 
 export function useTrackerOnboarding() {

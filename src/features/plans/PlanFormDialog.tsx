@@ -211,7 +211,7 @@ export function PlanFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90dvh] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,42rem)] md:h-[min(88dvh,52rem)]">
-        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:px-6">
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 md:pl-6 md:pr-12">
           <DialogTitle>{editingId ? '编辑计划' : '添加计划'}</DialogTitle>
           <DialogDescription>
             {editingId ? '调整任务的安排方式、时间与学习目标' : '先选择单次任务或重复计划，再补全安排'}
@@ -340,7 +340,7 @@ export function PlanFormDialog({
                   <p className="mt-1 text-xs leading-4 text-muted-foreground">任务只会在该日期出现在待办中。</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="plan-form-scheduled-date">执行日期</Label>
                     <Input
                       id="plan-form-scheduled-date"
@@ -351,7 +351,7 @@ export function PlanFormDialog({
                       aria-describedby={formScheduledDateMissing ? 'plan-form-date-error' : undefined}
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="plan-form-time">开始时间（可选）</Label>
                     <Input
                       id="plan-form-time"
@@ -426,7 +426,7 @@ export function PlanFormDialog({
                 )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="plan-form-start-date">开始日期</Label>
                     <Input
                       id="plan-form-start-date"
@@ -437,7 +437,7 @@ export function PlanFormDialog({
                       aria-describedby={formStartDateMissing || formDateRangeInvalid ? 'plan-form-range-error' : undefined}
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="plan-form-end-date">结束日期（可选）</Label>
                     <Input
                       id="plan-form-end-date"

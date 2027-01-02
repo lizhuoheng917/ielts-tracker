@@ -227,7 +227,7 @@ export function WorkspaceSettingsCard() {
       {/* 弹窗 1：选择学习场景预设（含考研动态展开组合） */}
       <Dialog open={presetDialogOpen} onOpenChange={setPresetDialogOpen}>
         <DialogContent className="flex max-h-[min(90dvh,46rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,38rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-border py-4 pl-4 pr-12 sm:pl-5 sm:pr-12">
             <DialogTitle>选择学习场景预设</DialogTitle>
             <DialogDescription>
               切换场景会自动更新科目名称、模考评分制与推荐模块，历史记录与倒计时节点均会保留。
@@ -363,7 +363,7 @@ export function WorkspaceSettingsCard() {
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
+          <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border px-4 py-3 sm:px-5">
             <Button type="button" onClick={() => setPresetDialogOpen(false)}>
               完成
             </Button>
@@ -374,7 +374,7 @@ export function WorkspaceSettingsCard() {
       {/* 弹窗 2：核心科目与评分制 */}
       <Dialog open={subjectsDialogOpen} onOpenChange={setSubjectsDialogOpen}>
         <DialogContent className="flex max-h-[min(90dvh,46rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,38rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-border py-4 pl-4 pr-12 sm:pl-5 sm:pr-12">
             <DialogTitle>核心科目与评分制</DialogTitle>
             <DialogDescription>
               重命名仅改变界面展示，不影响历史记录与云同步；非 9 分制分数会自动按比例无损换算存储。
@@ -426,7 +426,7 @@ export function WorkspaceSettingsCard() {
             })}
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-5">
+          <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border px-4 py-3 sm:px-5">
             <Button type="button" onClick={() => setSubjectsDialogOpen(false)}>
               完成
             </Button>
@@ -437,7 +437,7 @@ export function WorkspaceSettingsCard() {
       {/* 弹窗 3：可选功能模块 */}
       <Dialog open={modulesDialogOpen} onOpenChange={setModulesDialogOpen}>
         <DialogContent className="flex max-h-[min(90dvh,46rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,34rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-border py-4 pl-4 pr-12 sm:pl-5 sm:pr-12">
             <DialogTitle>可选功能模块</DialogTitle>
             <DialogDescription>
               关闭不需要的模块可保持侧栏与首页精简，已有学习记录不会被删除。
@@ -467,7 +467,7 @@ export function WorkspaceSettingsCard() {
             })}
           </div>
 
-          <DialogFooter className="shrink-0 flex-row items-center justify-between border-t border-border px-4 py-3 sm:justify-between sm:px-5">
+          <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-between border-t border-border px-4 py-3 sm:justify-between sm:px-5">
             <Button
               type="button"
               variant="ghost"

@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-v0.2.2-keepalive-ios-notif-dialog",
+  "release": "2027-01-02-tracker-v0.2.3-ios-inputs-notif-guide-dialogs",
   "Frontend": {
     "status": "changed",
-    "reason": "Added Android shortService AI keep-alive plugin and Web WakeLock wrapper wired into learnerAiTaskCoordinator (with background completion notification); added iOS Standalone PWA and desktop browser Web Notification detection (webNotifications.ts + unit tests); refactored NotificationsSettingsCard into a compact entry card opening a scrollable settings dialog with quick time presets, restore defaults, and clean DialogFooter padding."
+    "reason": "Fixed NotificationsSettingsCard top-right inbox vs close X button overlap using in-flow DialogClose; added NotificationPermissionGuideModal prompting users to enable OS notifications after first sign-in on Android and Web/iOS PWA (respecting onboarding modal priority); normalized native date/time inputs for iOS Safari & Android WebView (flex layout, appearance-none, ::-webkit-date-and-time-value alignment, min-w-0 grid wrappers, text-base sm:text-sm); audited and fixed sibling DialogHeader padding (sm:pr-12 / md:pr-12) and DialogFooter mx-0 mb-0 in p-0 dialogs."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Reuses existing production Supabase notification preferences table and RPCs with no schema or edge function changes."
+    "reason": "Frontend-only UI/UX fixes and client-side notification permission guide."
   },
   "Admin": {
     "status": "reviewed-not-needed",
@@ -15,10 +15,10 @@
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deployed Tracker web bundle (https://abb10614.ielts-tracker-6km.pages.dev) and published signed Android v0.2.2 (versionCode 5, size=11125518, sha256=35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5) to isolated lexi-tracker-downloads (/tracker/)."
+    "reason": "Deployed Tracker web bundle (https://26e72009.ielts-tracker-6km.pages.dev) and published signed Android v0.2.3 (versionCode 6, size=11126810, sha256=8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed) to isolated lexi-tracker-downloads (/tracker/)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Passed full npm run verify:release (tsc -b, oxlint 0 warnings/errors on 365 files, all Vitest suites including webNotifications.test.ts, vite build, verify-production-bundle), verify-sw-contract, Release APK v3 signature check, public HTTP 200 manifest+APK exact size match (11125518 bytes), and Cloud Android v0.2.2 visual verification (settled opaque dialog, clean footer padding, 0 app crashes)."
+    "reason": "Passed full npm run verify:release (oxlint 0 warnings/errors on 366 files, all Vitest suites including notification permission prompt tests, vite build, verify-production-bundle), verify-sw-contract, Release APK v3 signature check, and public HTTP 200 manifest+APK exact size match (11126810 bytes). Cloud Android 127.0.0.1:15555 returned device offline after tunnel/adb reset; remote ReDroid restart needed for on-device screenshot verification."
   }
 }

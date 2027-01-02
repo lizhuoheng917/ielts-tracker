@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  XIcon,
 } from 'lucide-react'
 
 import { useAuth } from '@/auth/authContext'
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -157,28 +159,46 @@ export function NotificationsSettingsCard() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="flex max-h-[min(90dvh,50rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,38rem)]">
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[min(90dvh,50rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,38rem)]"
+        >
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-4 sm:px-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <DialogTitle>信息提醒与通知</DialogTitle>
                 <DialogDescription className="mt-1">
                   管理每日备考提醒、断签保护、勿扰时段与更新通知。
                 </DialogDescription>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="shrink-0"
-                onClick={() => {
-                  setDialogOpen(false)
-                  openInbox()
-                }}
-              >
-                <Bell className="size-3.5" aria-hidden="true" />
-                收件箱{unreadCount > 0 ? ` (${unreadCount})` : ''}
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    setDialogOpen(false)
+                    openInbox()
+                  }}
+                >
+                  <Bell className="size-3.5" aria-hidden="true" />
+                  收件箱{unreadCount > 0 ? ` (${unreadCount})` : ''}
+                </Button>
+                <DialogClose
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-9 sm:size-8"
+                    />
+                  }
+                >
+                  <XIcon />
+                  <span className="sr-only">关闭</span>
+                </DialogClose>
+              </div>
             </div>
           </DialogHeader>
 
@@ -370,7 +390,7 @@ export function NotificationsSettingsCard() {
                           onChange={(event) => {
                             if (event.target.value) void updatePreferences({ dailyStudyTime: event.target.value })
                           }}
-                          className="h-9 w-32 text-sm"
+                          className="h-9 w-32 shrink-0 text-base sm:text-sm"
                         />
                       </div>
                     </div>
@@ -434,7 +454,7 @@ export function NotificationsSettingsCard() {
                       onChange={(event) => {
                         if (event.target.value) void updatePreferences({ streakGuardTime: event.target.value })
                       }}
-                      className="h-9 w-32 text-sm"
+                      className="h-9 w-32 shrink-0 text-base sm:text-sm"
                     />
                   </div>
                 ) : null}
@@ -459,7 +479,7 @@ export function NotificationsSettingsCard() {
                 </div>
                 {prefs.quietHoursEnabled ? (
                   <div className="grid grid-cols-2 gap-3 border-t border-border/70 pt-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <label htmlFor="notif-quiet-start" className="text-xs text-muted-foreground">
                         开始时间
                       </label>
@@ -470,10 +490,10 @@ export function NotificationsSettingsCard() {
                         onChange={(event) => {
                           if (event.target.value) void updatePreferences({ quietStartTime: event.target.value })
                         }}
-                        className="h-9 text-sm"
+                        className="h-9 text-base sm:text-sm"
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <label htmlFor="notif-quiet-end" className="text-xs text-muted-foreground">
                         结束时间
                       </label>
@@ -484,7 +504,7 @@ export function NotificationsSettingsCard() {
                         onChange={(event) => {
                           if (event.target.value) void updatePreferences({ quietEndTime: event.target.value })
                         }}
-                        className="h-9 text-sm"
+                        className="h-9 text-base sm:text-sm"
                       />
                     </div>
                   </div>
