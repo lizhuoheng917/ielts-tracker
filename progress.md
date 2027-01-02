@@ -15,8 +15,16 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 本地签名包：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`9.84 MB` / `10321852 bytes`，APK Signature Scheme v3）
-- SHA-256：`8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新签名包（`v0.1.1` / `versionCode 2`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`9.84 MB` / `10322176 bytes`，APK Signature Scheme v3）
+- 最新 SHA-256：`e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.1.0-1.apk`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.1.1-2.apk`
+- 历史首版（`v0.1.0` / `versionCode 1`）：SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.1.1 AI 连接与安全加固（已完成）
+- [x] 服务端 `lexi-ai-gateway` v58 与 `lexi-account-delete` v9 已部署上线（`olkvqmnuyxuddgpcordp`），正式生产域自动放行 `https://localhost`（实测 `OPTIONS` 预检返回 `204` + `ACAO: https://localhost`，恶意来源 `https://evil.example` 返回 `403`）
+- [x] 服务端 `default` → `secondary` 自动降级逻辑上线（仅非视觉文本请求遇到 `provider_rate_limited` / `provider_unavailable` 时触发；待后续配置 `LEXI_AI_DEEPSEEK_API_KEY` 后生效）
+- [x] 双端前端加固：Words 新增 30s 超时与 401 刷新重试；Tracker 新增 60s 临期刷新 + 401 刷新重试、`origin_not_allowed` 明确映射、AI 外链走原生浏览器、原生端前台生成提示
+- [x] 双端 Web、Tracker `v0.1.1` APK 更新通道均已部署并核验 SHA-256，云安卓 `127.0.0.1:15555` 双 App 冷启动均 `Status: ok` 且 `0` 崩溃
+- [ ] 待办可选项：Supabase Auth 控制台 `Leaked Password Protection` 需在浏览器登录后检查开启（取决于套餐权限）；按需补充 `LEXI_AI_DEEPSEEK_API_KEY` 启用备用模型降级
