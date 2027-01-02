@@ -15,12 +15,19 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 最新签名包（`v0.2.3` / `versionCode 6`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，`11126810` bytes，APK Signature Scheme v3）
-- 最新 SHA-256：`8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed`
+- 最新签名包（`v0.2.4` / `versionCode 7`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.62 MB`，`11139086` bytes，APK Signature Scheme v3）
+- 最新 SHA-256：`e9c432e2aca4c216a706c300147b5a16cb4d5da5ad5ac3081654cac7bb20c42b`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.3-6.apk`
-- 历史版本：`v0.2.2 (5)` SHA-256 `35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`；`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.4-7.apk`
+- 前端热更清单：`https://tracker.zhuoheng.me/downloads/web-latest.json`（基线 `0.2.4-base`，`0.76 MB` / `791823` bytes，SHA-256 `ae6fe8e9a1eeb99201c4692e1b86a72a2a58b084df81d47495497f414f550f1e`）
+- 历史版本：`v0.2.3 (6)` SHA-256 `8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed`；`v0.2.2 (5)` SHA-256 `35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`；`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.2.4 自托管前端静默热更新（OTA）底座（已完成）
+- [x] 原生插件 `WebBundleUpdaterPlugin.java`：在 `MainActivity.onCreate()` 的 `super.onCreate()` 前调用 `prepareBundleBeforeBridgeStart()`；支持 APK 升级清缓存、Option 1 下次冷启动自动激活、10s 看门狗 + 下次启动防白屏自动回滚、HTTPS 域名白名单 + SHA-256 流式校验、Zip-Slip 路径校验与 Windows `\` 分隔符归一化
+- [x] 前端运行时与紧急提示：`src/lib/nativeWebOta.ts`（`BUILTIN_WEB_OTA_VERSION='0.2.4-base'`）、`src/lib/nativeWebOta.test.ts`（4 组单测全过）、`NativeWebOtaBanner.tsx`（仅 `urgent: true` 热修显示「立即刷新」，常规更新全程无感）
+- [x] 反代与共存发布脚本：`functions/downloads/[[path]].js` 新增 `web-latest.json` 与 `lexi-tracker-web-*.zip` 放行；`publish-android-update.ps1` 与新增 `publish-web-ota.ps1` 共享 `dist-apk\downloads-cache\tracker\` 并自动从源站补齐对方清单/文件，避免互相覆盖
+- [x] 验证与公网核验：`npm run verify:release`（369 文件 0 warning / 0 error）+ `verify-sw-contract` 全绿；Tracker Web 部署 `https://a59cd743.ielts-tracker-6km.pages.dev`；Release APK `v0.2.4 (7)` 与基线 OTA `0.2.4-base` 共存于 `lexi-tracker-downloads` 且 4 个公网 URL 字节数/SHA-256 严格一致（云安卓截图按用户要求跳过）
 
 ## v0.2.3 弹窗防重叠、首次通知引导与 iOS 日期/时间框归一化（已发布，云安卓离线待复测）
 - [x] 通知设置弹窗右上角重叠修复：`NotificationsSettingsCard.tsx` 改用 `showCloseButton={false}` + `DialogHeader` 流内并排「收件箱」与 `DialogClose` 关闭按钮，彻底消除小屏重叠；同步审计并修复 `Settings.tsx`、`WorkspaceSettingsCard.tsx`、`PlanDialogs.tsx`、`PlanFormDialog.tsx`、`WordsPlanIntentDialog.tsx`、`Dashboard.tsx` 中 `sm:pr-12`/`md:pr-12` 留白被覆盖及 `p-0` 弹窗内 `DialogFooter` 缺 `mx-0 mb-0` 问题

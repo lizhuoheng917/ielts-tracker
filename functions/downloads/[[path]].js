@@ -1,6 +1,8 @@
 const DEFAULT_UPSTREAM_BASE = 'https://lexi-tracker-downloads.pages.dev/tracker'
 const MANIFEST_FILENAME = 'android-latest.json'
+const WEB_MANIFEST_FILENAME = 'web-latest.json'
 const ALLOWED_APK_PATTERN = /^lexi-tracker-(?:release|v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?-[0-9]+)\.apk$/
+const ALLOWED_WEB_ZIP_PATTERN = /^lexi-tracker-web-[A-Za-z0-9._-]+\.zip$/
 
 export function resolveDownloadAssetName(paramsPath) {
   const segments = Array.isArray(paramsPath)
@@ -11,8 +13,8 @@ export function resolveDownloadAssetName(paramsPath) {
   if (segments.length !== 1) return null
   const filename = segments[0]
   if (!filename || filename.includes('..') || filename.includes('\\')) return null
-  if (filename === MANIFEST_FILENAME) return filename
-  if (ALLOWED_APK_PATTERN.test(filename)) return filename
+  if (filename === MANIFEST_FILENAME || filename === WEB_MANIFEST_FILENAME) return filename
+  if (ALLOWED_APK_PATTERN.test(filename) || ALLOWED_WEB_ZIP_PATTERN.test(filename)) return filename
   return null
 }
 
@@ -57,7 +59,9 @@ export async function onRequest(context) {
   const upstreamBase = (env?.LEXI_TRACKER_DOWNLOADS_ORIGIN || DEFAULT_UPSTREAM_BASE).replace(/\/+$/, '')
   const upstreamUrl = new URL(`${upstreamBase}/${filename}`)
   const requestUrl = new URL(request.url)
-  if (filename === MANIFEST_FILENAME && requestUrl.search) {
+  const isManifest = filename === MANIFEST_FILENAME || filename === WEB_MANIFEST_FILENAME
+  const isWebZip = ALLOWED_WEB_ZIP_PATTERN.test(filename)
+  if (isManifest && requestUrl.search) {
     upstreamUrl.search = requestUrl.search
   }
 
@@ -73,7 +77,7 @@ export async function onRequest(context) {
       method,
       headers: upstreamHeaders,
       redirect: 'follow',
-      cf: filename === MANIFEST_FILENAME
+      cf: isManifest
         ? { cacheTtl: 0, cacheEverything: false }
         : { cacheTtl: 3600, cacheEverything: true },
     })
@@ -107,9 +111,13 @@ export async function onRequest(context) {
     if (value) headers.set(copyHeader, value)
   }
 
-  if (filename === MANIFEST_FILENAME) {
+  if (isManifest) {
     headers.set('Content-Type', 'application/json; charset=utf-8')
     headers.set('Cache-Control', 'no-store, max-age=0')
+  } else if (isWebZip) {
+    headers.set('Content-Type', 'application/zip')
+    headers.set('Content-Disposition', `attachment; filename="${filename}"`)
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable')
   } else {
     const isVersioned = filename !== 'lexi-tracker-release.apk'
     headers.set('Content-Type', 'application/vnd.android.package-archive')

@@ -6,6 +6,8 @@ import { appRoutes, WritingFeedbackPage } from '@/app/navigation'
 import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { NativeUpdateDialog } from '@/components/native/NativeUpdateDialog'
+import { NativeWebOtaBanner } from '@/components/native/NativeWebOtaBanner'
+import { initNativeWebOtaListener } from '@/lib/nativeWebOta'
 import { NotificationsProvider } from '@/components/notifications/NotificationsProvider'
 import { NotificationsInboxDialog } from '@/components/notifications/NotificationsInboxDialog'
 import { NotificationPermissionGuideModal } from '@/components/notifications/NotificationPermissionGuideModal'
@@ -106,12 +108,14 @@ function AuthGate() {
 
 function App() {
   useEffect(() => initNativeShell(), [])
+  useEffect(() => initNativeWebOtaListener(), [])
 
   return (
     <BrowserRouter>
       <ThemeHandler />
       <AuthGate />
       <NativeUpdateDialog />
+      <NativeWebOtaBanner />
     </BrowserRouter>
   )
 }

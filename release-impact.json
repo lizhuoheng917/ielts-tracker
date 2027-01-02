@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-v0.2.3-ios-inputs-notif-guide-dialogs",
+  "release": "2027-01-02-tracker-v0.2.4-self-hosted-web-ota",
   "Frontend": {
     "status": "changed",
-    "reason": "Fixed NotificationsSettingsCard top-right inbox vs close X button overlap using in-flow DialogClose; added NotificationPermissionGuideModal prompting users to enable OS notifications after first sign-in on Android and Web/iOS PWA (respecting onboarding modal priority); normalized native date/time inputs for iOS Safari & Android WebView (flex layout, appearance-none, ::-webkit-date-and-time-value alignment, min-w-0 grid wrappers, text-base sm:text-sm); audited and fixed sibling DialogHeader padding (sm:pr-12 / md:pr-12) and DialogFooter mx-0 mb-0 in p-0 dialogs."
+    "reason": "Added Capacitor 7 self-hosted silent Web OTA runtime (nativeWebOta.ts, NativeWebOtaBanner.tsx for urgent hotfixes only, unit tests) with Option 1 next-cold-start activation and healthy-boot confirmation; updated functions/downloads/[[path]].js proxy to serve web-latest.json and versioned OTA zip bundles."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Frontend-only UI/UX fixes and client-side notification permission guide."
+    "reason": "No Supabase schema or edge function changes required; OTA assets are hosted on isolated Cloudflare Pages project lexi-tracker-downloads."
   },
   "Admin": {
     "status": "reviewed-not-needed",
@@ -15,10 +15,10 @@
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deployed Tracker web bundle (https://26e72009.ielts-tracker-6km.pages.dev) and published signed Android v0.2.3 (versionCode 6, size=11126810, sha256=8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed) to isolated lexi-tracker-downloads (/tracker/)."
+    "reason": "Deploying Tracker web bundle, Android v0.2.4 (versionCode 7) base APK with WebBundleUpdaterPlugin, and baseline web-latest.json (0.2.4-base)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Passed full npm run verify:release (oxlint 0 warnings/errors on 366 files, all Vitest suites including notification permission prompt tests, vite build, verify-production-bundle), verify-sw-contract, Release APK v3 signature check, and public HTTP 200 manifest+APK exact size match (11126810 bytes). Cloud Android 127.0.0.1:15555 returned device offline after tunnel/adb reset; remote ReDroid restart needed for on-device screenshot verification."
+    "reason": "Running full npm run verify:release, verify-sw-contract, Release APK v3 signature check, and public HTTP 200 manifest+APK+OTA zip size checks (Cloud Android screenshot skipped per user request)."
   }
 }

@@ -19,10 +19,12 @@ import java.util.Locale;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        WebBundleUpdaterPlugin.prepareBundleBeforeBridgeStart(this);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(AppLauncherPlugin.class);
         registerPlugin(AppNotificationsPlugin.class);
         registerPlugin(AiKeepAlivePlugin.class);
+        registerPlugin(WebBundleUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
         NotificationHelper.ensureChannels(this);

@@ -15,8 +15,79 @@ $ProgressPreference = 'SilentlyContinue'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $gradleFile = Join-Path $projectRoot 'android\app\build.gradle'
 $apkPath = Join-Path $projectRoot 'dist-apk\lexi-tracker-release.apk'
-$stagingRoot = Join-Path $projectRoot 'dist-apk\downloads-staging'
-$trackerStagingDir = Join-Path $stagingRoot 'tracker'
+$cacheRoot = Join-Path $projectRoot 'dist-apk\downloads-cache'
+$trackerCacheDir = Join-Path $cacheRoot 'tracker'
+
+function Write-UnifiedHeadersAnd404 {
+    param([string]$RootDir, [System.Text.Encoding]$Utf8NoBom)
+    $headersContent = @(
+        '/tracker/android-latest.json'
+        '  Access-Control-Allow-Origin: *'
+        '  Content-Type: application/json; charset=utf-8'
+        '  Cache-Control: no-store, max-age=0'
+        '  X-Content-Type-Options: nosniff'
+        ''
+        '/tracker/web-latest.json'
+        '  Access-Control-Allow-Origin: *'
+        '  Content-Type: application/json; charset=utf-8'
+        '  Cache-Control: no-store, max-age=0'
+        '  X-Content-Type-Options: nosniff'
+        ''
+        '/tracker/lexi-tracker-release.apk'
+        '  Access-Control-Allow-Origin: *'
+        '  Content-Type: application/vnd.android.package-archive'
+        '  Cache-Control: public, max-age=3600'
+        '  X-Content-Type-Options: nosniff'
+        ''
+        '/tracker/*.apk'
+        '  Access-Control-Allow-Origin: *'
+        '  Content-Type: application/vnd.android.package-archive'
+        '  Cache-Control: public, max-age=31536000, immutable'
+        '  X-Content-Type-Options: nosniff'
+        ''
+        '/tracker/*.zip'
+        '  Access-Control-Allow-Origin: *'
+        '  Content-Type: application/zip'
+        '  Cache-Control: public, max-age=31536000, immutable'
+        '  X-Content-Type-Options: nosniff'
+    ) -join "`n"
+    [System.IO.File]::WriteAllText((Join-Path $RootDir '_headers'), $headersContent + "`n", $Utf8NoBom)
+    $notFoundHtml = "<!doctype html><meta charset=`"utf-8`"><title>404 Not Found</title><p>Asset not found.</p>`n"
+    [System.IO.File]::WriteAllText((Join-Path $RootDir '404.html'), $notFoundHtml, $Utf8NoBom)
+}
+
+function Hydrate-WebOtaArtifacts {
+    param([string]$TargetDir, [string]$ProjectName)
+    $webManifestPath = Join-Path $TargetDir 'web-latest.json'
+    if (Test-Path $webManifestPath) {
+        try {
+            $existing = Get-Content -Path $webManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($existing.bundleVersion) {
+                $zipName = "lexi-tracker-web-$($existing.bundleVersion).zip"
+                if (Test-Path (Join-Path $TargetDir $zipName)) { return }
+            }
+        } catch { }
+    }
+    try {
+        $originUrl = "https://$ProjectName.pages.dev/tracker/web-latest.json?t=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
+        $resp = Invoke-WebRequest -Uri $originUrl -UseBasicParsing -TimeoutSec 15
+        if ($resp.StatusCode -eq 200 -and $resp.Content -notmatch '<html') {
+            $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($webManifestPath, $resp.Content, $utf8NoBom)
+            $manifestObj = $resp.Content | ConvertFrom-Json
+            if ($manifestObj.bundleVersion) {
+                $zipName = "lexi-tracker-web-$($manifestObj.bundleVersion).zip"
+                $zipOut = Join-Path $TargetDir $zipName
+                if (-not (Test-Path $zipOut)) {
+                    Invoke-WebRequest -Uri "https://$ProjectName.pages.dev/tracker/$zipName" -OutFile $zipOut -UseBasicParsing -TimeoutSec 60
+                }
+            }
+            Write-Host "Hydrated existing web OTA baseline from live origin ($ProjectName)."
+        }
+    } catch {
+        Write-Host "No existing web OTA baseline found on live origin (this is expected before first OTA publish)."
+    }
+}
 
 Push-Location $projectRoot
 try {
@@ -64,138 +135,107 @@ try {
         }
     }
 
-    Write-Host "[3/4] Staging static download artifacts into isolated project '$DownloadsProject'..."
-    if (Test-Path $stagingRoot) {
-        Remove-Item -Path $stagingRoot -Recurse -Force
+    Write-Host "[3/4] Staging APK + preserving Web OTA artifacts in '$DownloadsProject'..."
+    New-Item -ItemType Directory -Force -Path $trackerCacheDir | Out-Null
+
+    # Clean older cached APKs except the new one to keep upload bucket lean while preserving web-latest.json + zip.
+    $versionedApkName = "lexi-tracker-v$versionName-$versionCode.apk"
+    Get-ChildItem -Path $trackerCacheDir -Filter 'lexi-tracker-v*.apk' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne $versionedApkName } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+
+    Copy-Item -Path $apkPath -Destination (Join-Path $trackerCacheDir $versionedApkName) -Force
+    Copy-Item -Path $apkPath -Destination (Join-Path $trackerCacheDir 'lexi-tracker-release.apk') -Force
+
+    $baseTrimmed = $PublicDownloadsBaseUrl.TrimEnd('/')
+    $notesList = @($ReleaseNotes | Where-Object { $_ -and $_.Trim().Length -gt 0 } | ForEach-Object { $_.Trim() })
+    $manifest = [ordered]@{
+        versionCode  = $versionCode
+        versionName  = $versionName
+        apkUrl       = "$baseTrimmed/$versionedApkName"
+        sha256       = $sha256
+        sizeBytes    = $sizeBytes
+        releaseNotes = $notesList
+        publishedAt  = [DateTime]::UtcNow.ToString('o')
     }
-    New-Item -ItemType Directory -Force -Path $trackerStagingDir | Out-Null
+    if ($ForceUpdate) { $manifest.forceUpdate = $true }
+    if ($MinSupportedVersionCode -gt 0) { $manifest.minSupportedVersionCode = $MinSupportedVersionCode }
 
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText((Join-Path $trackerCacheDir 'android-latest.json'), ($manifest | ConvertTo-Json -Depth 4), $utf8NoBom)
+    Hydrate-WebOtaArtifacts -TargetDir $trackerCacheDir -ProjectName $DownloadsProject
+    Write-UnifiedHeadersAnd404 -RootDir $cacheRoot -Utf8NoBom $utf8NoBom
+
+    $prevHttp = $env:HTTP_PROXY
+    $prevHttps = $env:HTTPS_PROXY
     try {
-        $versionedApkName = "lexi-tracker-v$versionName-$versionCode.apk"
-        Copy-Item -Path $apkPath -Destination (Join-Path $trackerStagingDir $versionedApkName) -Force
-        Copy-Item -Path $apkPath -Destination (Join-Path $trackerStagingDir 'lexi-tracker-release.apk') -Force
-
-        $baseTrimmed = $PublicDownloadsBaseUrl.TrimEnd('/')
-        $notesList = @($ReleaseNotes | Where-Object { $_ -and $_.Trim().Length -gt 0 } | ForEach-Object { $_.Trim() })
-        $manifest = [ordered]@{
-            versionCode  = $versionCode
-            versionName  = $versionName
-            apkUrl       = "$baseTrimmed/$versionedApkName"
-            sha256       = $sha256
-            sizeBytes    = $sizeBytes
-            releaseNotes = $notesList
-            publishedAt  = [DateTime]::UtcNow.ToString('o')
+        if ($UseProxy) {
+            $env:HTTP_PROXY = 'http://127.0.0.1:10808'
+            $env:HTTPS_PROXY = 'http://127.0.0.1:10808'
+        } else {
+            Remove-Item Env:HTTP_PROXY,Env:HTTPS_PROXY -ErrorAction SilentlyContinue
         }
-        if ($ForceUpdate) {
-            $manifest.forceUpdate = $true
-        }
-        if ($MinSupportedVersionCode -gt 0) {
-            $manifest.minSupportedVersionCode = $MinSupportedVersionCode
-        }
-        $manifestJson = $manifest | ConvertTo-Json -Depth 4
-        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-        [System.IO.File]::WriteAllText((Join-Path $trackerStagingDir 'android-latest.json'), $manifestJson, $utf8NoBom)
-
-        $headersContent = @(
-            '/tracker/android-latest.json'
-            '  Access-Control-Allow-Origin: *'
-            '  Content-Type: application/json; charset=utf-8'
-            '  Cache-Control: no-store, max-age=0'
-            '  X-Content-Type-Options: nosniff'
-            ''
-            '/tracker/lexi-tracker-release.apk'
-            '  Access-Control-Allow-Origin: *'
-            '  Content-Type: application/vnd.android.package-archive'
-            '  Cache-Control: public, max-age=3600'
-            '  X-Content-Type-Options: nosniff'
-            ''
-            '/tracker/*.apk'
-            '  Access-Control-Allow-Origin: *'
-            '  Content-Type: application/vnd.android.package-archive'
-            '  Cache-Control: public, max-age=31536000, immutable'
-            '  X-Content-Type-Options: nosniff'
-        ) -join "`n"
-        [System.IO.File]::WriteAllText((Join-Path $stagingRoot '_headers'), $headersContent + "`n", $utf8NoBom)
-
-        # Providing a real 404.html disables Cloudflare Pages SPA fallback so missing assets return HTTP 404.
-        $notFoundHtml = "<!doctype html><meta charset=`"utf-8`"><title>404 Not Found</title><p>Asset not found.</p>`n"
-        [System.IO.File]::WriteAllText((Join-Path $stagingRoot '404.html'), $notFoundHtml, $utf8NoBom)
-
-        $prevHttp = $env:HTTP_PROXY
-        $prevHttps = $env:HTTPS_PROXY
+        Write-Host "[4/4] Deploying isolated downloads bucket to Cloudflare Pages ($DownloadsProject / main)..."
+        $deployed = $false
+        Push-Location $cacheRoot
         try {
-            if ($UseProxy) {
-                $env:HTTP_PROXY = 'http://127.0.0.1:10808'
-                $env:HTTPS_PROXY = 'http://127.0.0.1:10808'
-            }
-            Write-Host "[4/4] Deploying isolated downloads bucket to Cloudflare Pages ($DownloadsProject / main)..."
-            $deployed = $false
-            Push-Location $stagingRoot
-            try {
-                for ($attempt = 1; $attempt -le 3; $attempt++) {
-                    if ($attempt -gt 1) {
-                        Write-Host "Retrying Cloudflare Pages upload (attempt $attempt/3)..."
-                        Start-Sleep -Seconds 3
-                    }
-                    npx wrangler pages deploy . --project-name=$DownloadsProject --branch=main --commit-dirty=true
-                    if ($LASTEXITCODE -eq 0) {
-                        $deployed = $true
-                        break
-                    }
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+                if ($attempt -gt 1) {
+                    Write-Host "Retrying Cloudflare Pages upload (attempt $attempt/3)..."
+                    Start-Sleep -Seconds 3
                 }
-            } finally {
-                Pop-Location
-            }
-            if (-not $deployed) { throw "wrangler pages deploy ($DownloadsProject) failed after 3 attempts" }
-
-            if (-not $SkipLiveVerify) {
-                Write-Host "Verifying live origin https://$DownloadsProject.pages.dev/tracker/..."
-                Start-Sleep -Seconds 5
-                $originManifestUrl = "https://$DownloadsProject.pages.dev/tracker/android-latest.json?t=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
-                $originApkUrl = "https://$DownloadsProject.pages.dev/tracker/$versionedApkName"
-
-                $manifestResp = $null
-                for ($vAttempt = 1; $vAttempt -le 3; $vAttempt++) {
-                    try {
-                        $manifestResp = Invoke-WebRequest -Uri $originManifestUrl -UseBasicParsing -TimeoutSec 30
-                        break
-                    } catch {
-                        if ($vAttempt -eq 3) { throw }
-                        Write-Host "Waiting for edge propagation (attempt $vAttempt/3)..."
-                        Start-Sleep -Seconds 5
-                    }
-                }
-                $liveManifest = $manifestResp.Content | ConvertFrom-Json
-                if ([int]$liveManifest.versionCode -ne $versionCode -or $liveManifest.versionName -ne $versionName -or $liveManifest.sha256 -ne $sha256) {
-                    throw "Live manifest mismatch on $originManifestUrl"
-                }
-
-                $verifyTmpApk = Join-Path $projectRoot 'dist-apk\.verify-live-download.apk'
-                try {
-                    Invoke-WebRequest -Uri $originApkUrl -OutFile $verifyTmpApk -UseBasicParsing -TimeoutSec 120
-                    $liveSize = (Get-Item $verifyTmpApk).Length
-                    $liveSha = (Get-FileHash -Path $verifyTmpApk -Algorithm SHA256).Hash.ToLowerInvariant()
-                    if ($liveSize -ne $sizeBytes -or $liveSha -ne $sha256) {
-                        throw "Live APK integrity mismatch: size=$liveSize (expected $sizeBytes), sha256=$liveSha (expected $sha256)"
-                    }
-                    Write-Host "Live origin verified: v$versionName (code $versionCode), size=$liveSize bytes, sha256=$liveSha"
-                } finally {
-                    if (Test-Path $verifyTmpApk) { Remove-Item -Path $verifyTmpApk -Force }
+                npx wrangler pages deploy . --project-name=$DownloadsProject --branch=main --commit-dirty=true
+                if ($LASTEXITCODE -eq 0) {
+                    $deployed = $true
+                    break
                 }
             }
         } finally {
-            $env:HTTP_PROXY = $prevHttp
-            $env:HTTPS_PROXY = $prevHttps
+            Pop-Location
+        }
+        if (-not $deployed) { throw "wrangler pages deploy ($DownloadsProject) failed after 3 attempts" }
+
+        if (-not $SkipLiveVerify) {
+            Write-Host "Verifying live origin https://$DownloadsProject.pages.dev/tracker/..."
+            Start-Sleep -Seconds 5
+            $originManifestUrl = "https://$DownloadsProject.pages.dev/tracker/android-latest.json?t=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
+            $originApkUrl = "https://$DownloadsProject.pages.dev/tracker/$versionedApkName"
+
+            $manifestResp = $null
+            for ($vAttempt = 1; $vAttempt -le 3; $vAttempt++) {
+                try {
+                    $manifestResp = Invoke-WebRequest -Uri $originManifestUrl -UseBasicParsing -TimeoutSec 30
+                    break
+                } catch {
+                    if ($vAttempt -eq 3) { throw }
+                    Write-Host "Waiting for edge propagation (attempt $vAttempt/3)..."
+                    Start-Sleep -Seconds 5
+                }
+            }
+            $liveManifest = $manifestResp.Content | ConvertFrom-Json
+            if ([int]$liveManifest.versionCode -ne $versionCode -or $liveManifest.versionName -ne $versionName -or $liveManifest.sha256 -ne $sha256) {
+                throw "Live manifest mismatch on $originManifestUrl"
+            }
+
+            $verifyTmpApk = Join-Path $projectRoot 'dist-apk\.verify-live-download.apk'
+            try {
+                Invoke-WebRequest -Uri $originApkUrl -OutFile $verifyTmpApk -UseBasicParsing -TimeoutSec 120
+                $liveSize = (Get-Item $verifyTmpApk).Length
+                $liveSha = (Get-FileHash -Path $verifyTmpApk -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($liveSize -ne $sizeBytes -or $liveSha -ne $sha256) {
+                    throw "Live APK integrity mismatch: size=$liveSize (expected $sizeBytes), sha256=$liveSha (expected $sha256)"
+                }
+                Write-Host "Live origin verified: v$versionName (code $versionCode), size=$liveSize bytes, sha256=$liveSha"
+            } finally {
+                if (Test-Path $verifyTmpApk) { Remove-Item -Path $verifyTmpApk -Force }
+            }
         }
     } finally {
-        if (Test-Path $stagingRoot) {
-            Remove-Item -Path $stagingRoot -Recurse -Force
-            Write-Host 'Cleaned up temporary dist-apk\downloads-staging directory.'
-        }
+        $env:HTTP_PROXY = $prevHttp
+        $env:HTTPS_PROXY = $prevHttps
     }
 
-    Write-Host "Android update published independently to $DownloadsProject (never overwritten by ielts-tracker Git deploys)."
-    Write-Host "Origin manifest: https://$DownloadsProject.pages.dev/tracker/android-latest.json"
+    Write-Host "Android update published independently to $DownloadsProject (Web OTA artifacts preserved)."
     Write-Host "Public manifest: $baseTrimmed/android-latest.json"
 } finally {
     Pop-Location
