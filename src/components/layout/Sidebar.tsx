@@ -4,9 +4,10 @@ import { useAchievementStore } from '@/stores/achievementStore'
 import { LEVELS } from '@/lib/constants'
 import { navigationGroups, preloadRoute } from '@/app/navigation'
 import { BrandMark } from '@/components/brand/brand-mark'
-import { ChevronRight, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, UserRound } from 'lucide-react'
 import { useAuth } from '@/auth/authContext'
 import { useAccountDialog } from '@/components/account/accountDialogContext'
+import { useNotifications } from '@/components/notifications/notificationsContext'
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { isRouteEnabledInWorkspace } from '@/features/workspace/workspaceConfig'
 
@@ -14,6 +15,7 @@ export function Sidebar() {
   const { level } = useAchievementStore()
   const { status: authStatus, user, guestMode } = useAuth()
   const { openAccountDialog } = useAccountDialog()
+  const { unreadCount, openInbox } = useNotifications()
   const workspaceConfig = useWorkspaceConfig()
   const currentLevel = LEVELS.find(l => l.level === level) || LEVELS[0]
   const visibleGroups = navigationGroups
@@ -40,14 +42,28 @@ export function Sidebar() {
       </div>
 
       <div className="border-b border-sidebar-border px-4 py-3">
-        <div className="flex items-center gap-3 rounded-xl bg-sidebar-accent/70 px-3 py-2.5">
+        <div className="flex items-center gap-2 rounded-xl bg-sidebar-accent/70 px-3 py-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary/12 font-semibold text-sidebar-primary ring-1 ring-sidebar-primary/15">
             {level}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{currentLevel.name}</p>
             <p className="text-xs text-muted-foreground">当前等级 · Lv.{level}</p>
           </div>
+          <button
+            type="button"
+            onClick={openInbox}
+            aria-label={unreadCount > 0 ? `打开通知收件箱，${unreadCount} 条未读` : '打开通知收件箱'}
+            title="通知收件箱"
+            className="relative grid size-9 shrink-0 place-items-center rounded-lg border border-sidebar-border/80 bg-background/80 text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            {unreadCount > 0 ? (
+              <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            ) : null}
+          </button>
         </div>
       </div>
 

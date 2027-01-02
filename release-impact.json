@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-02-tracker-ai-connection-hardening-v0.1.1",
+  "release": "2027-01-02-tracker-phase2-notifications-v0.2.0",
   "Frontend": {
     "status": "changed",
-    "reason": "Hardened managed AI gateway identity verification with proactive near-expiry token refresh and single 401 refresh retry, mapped origin_not_allowed clearly, routed SafeAIContent links through Capacitor Browser on native Android, added foreground guidance during active native AI generation, and bumped Android version to 0.1.1 (2)."
+    "reason": "Shipped Phase 2 notifications & reminders for Lexi Tracker: ported Android native notification engine (NotificationHelper, AlarmReceiver, BootReceiver, 15m WorkManager SyncWorker with product=tracker, AppNotificationsPlugin), added cloud-synced notification preferences, notification inbox modal, bell badges in Sidebar/MobileNav, NotificationsSettingsCard in /settings, and WindowInsetsControllerCompat light/dark system bar contrast sync."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Edge Functions live in lexi-ielts repository; lexi-account-delete v9 is deployed with https://localhost allowed, and lexi-ai-gateway CORS + fallback changes are verified there."
+    "reason": "Reuses existing production user_notification_preferences table and notification/push-token RPCs which already support product = 'tracker'."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "No Lexi Control admin surface is touched."
+    "reason": "Existing Lexi Control push center already supports targeting tracker campaigns."
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deployed ielts-tracker web bundle (8a734b4b.ielts-tracker-6km.pages.dev) and published Android v0.1.1 (code 2) to isolated lexi-tracker-downloads (/tracker/, sha256=e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41)."
+    "reason": "Deployed Tracker web bundle and published signed Android v0.2.0 (versionCode 3, sha256=f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f) to isolated lexi-tracker-downloads (/tracker/)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Passed full npm run verify:release, verify-sw-contract, v3 release APK signature check, cloud Android cold launch for Tracker v0.1.1 and Words (0 FATAL/AndroidRuntime crashes), and live downloads origin verification."
+    "reason": "Passed full npm run verify:release (0 warnings/errors on 362 files), verify-sw-contract, Release APK v3 signature check, cloud Android v0.2.0 verification (home bell, inbox modal, settings navigation, dark-on-light system bars, 0 crashes), and public manifest/APK verification."
   }
 }

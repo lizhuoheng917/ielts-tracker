@@ -1,5 +1,7 @@
 package me.zhuoheng.lexi.tracker;
 
+import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -10,6 +12,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.util.Locale;
 
@@ -18,11 +21,18 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(AppLauncherPlugin.class);
+        registerPlugin(AppNotificationsPlugin.class);
         super.onCreate(savedInstanceState);
+
+        NotificationHelper.ensureChannels(this);
+        NotificationHelper.schedulePeriodicSync(this);
+        dispatchNotificationIntent(getIntent());
 
         // Ensure content stays cleanly inside system bars on Android 15+ and
         // container runtimes (e.g. Huawei MatePad) where CSS env(safe-area-inset-*) may be 0.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        applySystemBarAppearance();
+
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, windowInsets) -> {
@@ -52,6 +62,39 @@ public class MainActivity extends BridgeActivity {
                 String token = buildLexiAppUserAgentToken();
                 settings.setUserAgentString(currentUa + " " + token);
             }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchNotificationIntent(intent);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applySystemBarAppearance();
+    }
+
+    private void applySystemBarAppearance() {
+        boolean isNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        View decor = getWindow().getDecorView();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), decor);
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!isNight);
+            controller.setAppearanceLightNavigationBars(!isNight);
+        }
+    }
+
+    private void dispatchNotificationIntent(Intent intent) {
+        if (intent == null) return;
+        String route = intent.getStringExtra(NotificationHelper.EXTRA_ROUTE);
+        if (route != null && !route.trim().isEmpty()) {
+            AppNotificationsPlugin.dispatchTappedRoute(route);
+            intent.removeExtra(NotificationHelper.EXTRA_ROUTE);
         }
     }
 

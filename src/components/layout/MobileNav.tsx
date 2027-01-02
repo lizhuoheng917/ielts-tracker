@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Menu, UserRound, X } from 'lucide-react'
+import { Bell, ChevronRight, Menu, UserRound, X } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   findRoute,
@@ -14,6 +14,7 @@ import { useAchievementStore } from '@/stores/achievementStore'
 import { BrandMark } from '@/components/brand/brand-mark'
 import { useAuth } from '@/auth/authContext'
 import { useAccountDialog } from '@/components/account/accountDialogContext'
+import { useNotifications } from '@/components/notifications/notificationsContext'
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { isRouteEnabledInWorkspace } from '@/features/workspace/workspaceConfig'
 
@@ -26,6 +27,7 @@ export function MobileNav() {
   const { level } = useAchievementStore()
   const { status: authStatus, user, guestMode } = useAuth()
   const { openAccountDialog } = useAccountDialog()
+  const { unreadCount, openInbox } = useNotifications()
   const workspaceConfig = useWorkspaceConfig()
   const currentLevel = LEVELS.find((item) => item.level === level) || LEVELS[0]
   const currentRoute = findRoute(pathname)
@@ -99,11 +101,26 @@ export function MobileNav() {
             </p>
           </div>
         </div>
-        <div
-          className="ml-2 shrink-0 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary min-[380px]:px-2.5 min-[380px]:text-xs"
-          aria-label={`${currentLevel.name}，等级 ${level}`}
-        >
-          <span className="hidden min-[380px]:inline">{currentLevel.name} · </span>Lv.{level}
+        <div className="ml-2 flex shrink-0 items-center gap-1.5">
+          <div
+            className="rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary min-[380px]:px-2.5 min-[380px]:text-xs"
+            aria-label={`${currentLevel.name}，等级 ${level}`}
+          >
+            <span className="hidden min-[380px]:inline">{currentLevel.name} · </span>Lv.{level}
+          </div>
+          <button
+            type="button"
+            onClick={openInbox}
+            aria-label={unreadCount > 0 ? `打开通知收件箱，${unreadCount} 条未读` : '打开通知收件箱'}
+            className="relative grid size-9 shrink-0 place-items-center rounded-full border border-border/80 bg-background/80 text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            {unreadCount > 0 ? (
+              <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            ) : null}
+          </button>
         </div>
         </div>
       </header>

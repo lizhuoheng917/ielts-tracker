@@ -6,6 +6,8 @@ import { appRoutes, WritingFeedbackPage } from '@/app/navigation'
 import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { NativeUpdateDialog } from '@/components/native/NativeUpdateDialog'
+import { NotificationsProvider } from '@/components/notifications/NotificationsProvider'
+import { NotificationsInboxDialog } from '@/components/notifications/NotificationsInboxDialog'
 import { TrackerShadowSyncBridge } from '@/components/sync/TrackerShadowSyncBridge'
 import { WorkspaceConfigSyncBridge } from '@/features/workspace/WorkspaceConfigSyncBridge'
 import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider'
@@ -51,20 +53,23 @@ function ThemeHandler() {
 
 function TrackerWorkspace() {
   return (
-    <OnboardingProvider>
-      <AiArtifactAccessBridge />
-      <TrackerShadowSyncBridge />
-      <WorkspaceConfigSyncBridge />
-      <Routes>
-        <Route element={<Layout />}>
-          {appRoutes.map(({ path, Page }) => (
-            <Route key={path} path={path} element={<Page />} />
-          ))}
-          <Route path="/exam/writing" element={<WritingFeedbackPage />} />
-          <Route path="*" element={<NotFoundRoute />} />
-        </Route>
-      </Routes>
-    </OnboardingProvider>
+    <NotificationsProvider>
+      <OnboardingProvider>
+        <AiArtifactAccessBridge />
+        <TrackerShadowSyncBridge />
+        <WorkspaceConfigSyncBridge />
+        <Routes>
+          <Route element={<Layout />}>
+            {appRoutes.map(({ path, Page }) => (
+              <Route key={path} path={path} element={<Page />} />
+            ))}
+            <Route path="/exam/writing" element={<WritingFeedbackPage />} />
+            <Route path="*" element={<NotFoundRoute />} />
+          </Route>
+        </Routes>
+        <NotificationsInboxDialog />
+      </OnboardingProvider>
+    </NotificationsProvider>
   )
 }
 

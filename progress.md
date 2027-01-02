@@ -15,12 +15,20 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 最新签名包（`v0.1.1` / `versionCode 2`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`9.84 MB` / `10322176 bytes`，APK Signature Scheme v3）
-- 最新 SHA-256：`e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`
+- 最新签名包（`v0.2.0` / `versionCode 3`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.61 MB`，APK Signature Scheme v3）
+- 最新 SHA-256：`f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.1.1-2.apk`
-- 历史首版（`v0.1.0` / `versionCode 1`）：SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.0-3.apk`
+- 历史版本：`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.2.0 Phase 2 信息提醒与通知中心（已完成）
+- [x] 原生通知引擎完整移植：`NotificationHelper`、`NotificationAlarmReceiver`、`NotificationBootReceiver`、`NotificationSyncWorker`（15m 后台拉取，`p_product='tracker'`，独立 `lexi_tracker_notifications` / `lexi_tracker_push_sync`）、`AppNotificationsPlugin`、`ic_stat_lexi` 图标与 `POST_NOTIFICATIONS` / `RECEIVE_BOOT_COMPLETED` 权限
+- [x] 系统栏浅/深色对比度修复：`MainActivity` 接入 `WindowInsetsControllerCompat`（云安卓浅色模式下顶/底系统图标已实测清晰显示为深灰色）
+- [x] 前端通知运行时与 UI：`src/lib/nativeNotifications.ts`（复用云端 `user_notification_preferences` 与 push RPC）、`NotificationsProvider`、`NotificationsInboxDialog`、`NotificationsSettingsCard`（挂载于 `/settings`），以及 `Sidebar` / `MobileNav` 铃铛按钮与未读角标
+- [x] 单测与门禁：`src/lib/nativeNotifications.test.ts` + `npm run verify:release`（362 个文件 0 warning / 0 error）+ `verify-sw-contract` 全绿
+- [x] 云安卓 `127.0.0.1:15555` 实测 `v0.2.0` 冷启动 `1.63s`、首页铃铛、通知收件箱弹窗、跳转 `/settings`、浅色系统栏对比度均正常且 `0` 崩溃
+- [x] Supabase 浏览器核查：`Leaked Password Protection` 当前为 Free 套餐限制（保存返回 HTTP 402，提示需 Pro Plan 以上），未升级付费
 
 ## v0.1.1 AI 连接与安全加固（已完成）
 - [x] 服务端 `lexi-ai-gateway` v58 与 `lexi-account-delete` v9 已部署上线（`olkvqmnuyxuddgpcordp`），正式生产域自动放行 `https://localhost`（实测 `OPTIONS` 预检返回 `204` + `ACAO: https://localhost`，恶意来源 `https://evil.example` 返回 `403`）

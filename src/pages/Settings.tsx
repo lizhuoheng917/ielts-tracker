@@ -62,6 +62,7 @@ import { useTrackerSyncStatusStore } from '@/sync/trackerSyncStatusStore'
 import { FeedbackDialog } from '@/features/support'
 import { useTrackerOnboarding } from '@/features/onboarding/onboardingContext'
 import { WorkspaceSettingsCard } from '@/features/workspace/WorkspaceSettingsCard'
+import { NotificationsSettingsCard } from '@/components/notifications/NotificationsSettingsCard'
 import { useWorkspaceConfig } from '@/features/workspace/useWorkspaceConfig'
 import { MAX_COUNTDOWN_MILESTONES } from '@/features/workspace/workspaceConfig'
 import {
@@ -552,6 +553,8 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <NotificationsSettingsCard />
 
       <Card>
         <CardContent>
