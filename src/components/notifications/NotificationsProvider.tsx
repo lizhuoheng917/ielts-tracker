@@ -117,14 +117,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const now = new Date()
         const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
         const quiet = isTimeInQuietHours(hhmm, currentPrefs)
-        if (support.supported && support.permission === 'granted' && currentPrefs.masterEnabled && !quiet) {
+        if (support.supported && support.permission === 'granted' && currentPrefs.masterEnabled) {
           for (const item of list) {
             if (!item.isNew || item.readAt) continue
-            const allowed = item.category === 'app_update'
-              ? currentPrefs.appUpdateEnabled
-              : item.category === 'study_reminder'
-                ? currentPrefs.dailyStudyEnabled
-                : currentPrefs.announcementsEnabled
+            const urgent = Boolean(item.isTest || item.bypassQuietHours)
+            if (quiet && !urgent) continue
+            const allowed = urgent
+              ? true
+              : item.category === 'app_update'
+                ? currentPrefs.appUpdateEnabled
+                : item.category === 'study_reminder'
+                  ? currentPrefs.dailyStudyEnabled
+                  : currentPrefs.announcementsEnabled
             if (allowed) {
               void showWebNotification({
                 title: item.title,

@@ -265,6 +265,7 @@ public class AppNotificationsPlugin extends Plugin {
         String body = call.getString("body", "");
         String route = call.getString("actionRoute", "inbox");
         boolean isTest = Boolean.TRUE.equals(call.getBoolean("isTest", false));
+        boolean bypassQuietHours = Boolean.TRUE.equals(call.getBoolean("bypassQuietHours", false));
         JSObject ret = new JSObject();
 
         if (campaignId == null || campaignId.trim().isEmpty()) {
@@ -280,7 +281,7 @@ public class AppNotificationsPlugin extends Plugin {
             return;
         }
         String channelId = NotificationHelper.channelForCategory(category);
-        if (!isTest && !NotificationHelper.isChannelAllowedByPrefs(getContext(), channelId)) {
+        if (!isTest && !bypassQuietHours && !NotificationHelper.isChannelAllowedByPrefs(getContext(), channelId)) {
             ret.put("posted", false);
             ret.put("reason", "channel-disabled");
             call.resolve(ret);
@@ -294,7 +295,7 @@ public class AppNotificationsPlugin extends Plugin {
             title,
             body,
             route,
-            isTest
+            isTest || bypassQuietHours
         );
         boolean posted = "posted".equals(result);
         if (posted) {

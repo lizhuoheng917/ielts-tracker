@@ -172,7 +172,8 @@ public class NotificationSyncWorker extends Worker {
                 String category = item.optString("category", "system_notice");
                 String channelId = NotificationHelper.channelForCategory(category);
                 boolean isTest = item.optBoolean("isTest", false);
-                if (!isTest && !NotificationHelper.isChannelAllowedByPrefs(context, channelId)) {
+                boolean bypassQuietHours = item.optBoolean("bypassQuietHours", false);
+                if (!isTest && !bypassQuietHours && !NotificationHelper.isChannelAllowedByPrefs(context, channelId)) {
                     continue;
                 }
 
@@ -187,7 +188,7 @@ public class NotificationSyncWorker extends Worker {
                     title,
                     body,
                     route,
-                    isTest
+                    isTest || bypassQuietHours
                 );
                 if ("posted".equals(result)) {
                     NotificationHelper.markCampaignSeen(context, id);

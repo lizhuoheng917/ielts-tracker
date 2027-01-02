@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "release": "2027-01-03-tracker-v0.2.5-ota.1-push-click-ack-and-resume-refresh",
+  "release": "2027-01-03-tracker-v0.2.5-ota.2-bypass-quiet-hours",
   "Frontend": {
     "status": "changed",
-    "reason": "Fixed ackAppNotification click event payload ('clicked' -> 'click') so Lexi Control CTR tracks Tracker clicks accurately, and added a 30s-throttled visibilitychange inbox refresh when returning to foreground."
+    "reason": "Added bypassQuietHours support for urgent push campaigns in Tracker foreground/web notifications and updated Android Java worker/plugin for next base APK."
   },
   "Backend": {
     "status": "reviewed-not-needed",
-    "reason": "Supabase ack_app_notification RPC already expects 'click'."
+    "reason": "Database migration 20270103003000_push_bypass_quiet_hours.sql is already applied from lexi-ielts."
   },
   "Admin": {
     "status": "reviewed-not-needed",
-    "reason": "Lexi Control changes are shipped independently from lexi-ielts."
+    "reason": "Admin urgent bypass toggle is shipped from lexi-ielts."
   },
   "Deployment": {
     "status": "deployed",
-    "reason": "Deploying Tracker web bundle (ielts-tracker-6km) and silent Web OTA 0.2.5-ota.1 (lexi-tracker-downloads)."
+    "reason": "Deploying Tracker web bundle (ielts-tracker) and silent Web OTA 0.2.5-ota.2 (lexi-tracker-downloads)."
   },
   "Verification": {
     "status": "passed",
-    "reason": "Running npm run verify:release and live OTA zip integrity verification."
+    "reason": "Running npm run verify:release and live OTA integrity verification."
   }
 }

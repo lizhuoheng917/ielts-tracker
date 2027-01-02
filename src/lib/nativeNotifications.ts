@@ -27,6 +27,7 @@ export interface AppInboxNotification {
   body: string
   actionRoute: NotificationDeepLinkRoute
   isTest: boolean
+  bypassQuietHours?: boolean
   scheduledAt: string
   expiresAt: string
   isNew: boolean
@@ -121,6 +122,7 @@ type AppNotificationsPluginInterface = {
     body: string
     actionRoute: string
     isTest: boolean
+    bypassQuietHours?: boolean
   }): Promise<{ posted: boolean; reason: string }>
   addListener(
     eventName: 'notificationTapped',
@@ -548,6 +550,7 @@ function parseInboxNotification(raw: unknown): AppInboxNotification | null {
     body: typeof r.body === 'string' ? r.body : '',
     actionRoute,
     isTest: r.isTest === true,
+    bypassQuietHours: r.bypassQuietHours === true,
     scheduledAt: typeof r.scheduledAt === 'string' ? r.scheduledAt : '',
     expiresAt: typeof r.expiresAt === 'string' ? r.expiresAt : '',
     isNew: r.isNew === true,
@@ -608,7 +611,8 @@ export async function postNativeRemoteNotification(item: AppInboxNotification): 
       title: item.title,
       body: item.body,
       actionRoute: item.actionRoute,
-      isTest: item.isTest,
+      isTest: Boolean(item.isTest || item.bypassQuietHours),
+      bypassQuietHours: Boolean(item.bypassQuietHours),
     })
   } catch {
     // Non-blocking.
