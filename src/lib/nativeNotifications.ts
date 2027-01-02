@@ -77,7 +77,14 @@ export interface NotificationPermissionStatus {
   channelsBlocked?: boolean
   blockedChannels?: string[]
   sdkInt: number
+  ignoringBatteryOptimizations?: boolean
+  canScheduleExactAlarms?: boolean
+  networkConnected?: boolean
+  networkType?: string
+  networkMetered?: boolean
 }
+
+export type NativeHapticStyle = 'light' | 'medium' | 'success' | 'warning' | 'error'
 
 export interface ScheduledLocalNotification {
   id: number
@@ -92,6 +99,9 @@ type AppNotificationsPluginInterface = {
   getPermissionStatus(): Promise<NotificationPermissionStatus>
   requestPermission(): Promise<NotificationPermissionStatus>
   openSystemSettings(): Promise<{ opened: boolean }>
+  requestIgnoreBatteryOptimizations(): Promise<{ opened: boolean; ignoringBatteryOptimizations: boolean }>
+  openExactAlarmSettings(): Promise<{ opened: boolean; canScheduleExactAlarms: boolean }>
+  triggerHaptic(options: { style: NativeHapticStyle }): Promise<{ played: boolean }>
   syncPreferences(options: { prefs: string }): Promise<{ synced: boolean }>
   scheduleLocalNotifications(options: { items: ScheduledLocalNotification[] }): Promise<{ scheduled: number }>
   cancelAllLocalNotifications(): Promise<{ cancelled: boolean }>
@@ -193,6 +203,7 @@ export function isTimeInQuietHours(hhmm: string, prefs: NotificationPreferences)
 export function resolveNotificationActionTarget(route: string): { kind: 'inbox' } | { kind: 'route'; path: string } {
   const normalized = route.trim().toLowerCase()
   if (normalized === 'inbox') return { kind: 'inbox' }
+  if (normalized === 'timer') return { kind: 'route', path: '/timer' }
   if (normalized === 'study' || normalized === 'plans') return { kind: 'route', path: '/plans' }
   if (normalized === 'words') return { kind: 'route', path: '/words' }
   if (normalized === 'update' || normalized === 'settings') return { kind: 'route', path: '/settings' }
@@ -667,4 +678,33 @@ export function markNotificationPermissionPrompted(versionCode: number, userId?:
   } catch {
     // Ignore storage errors.
   }
+}
+
+export async function requestNativeBatteryOptimizationExemption(): Promise<{
+  opened: boolean
+  ignoringBatteryOptimizations: boolean
+}> {
+  if (!isNativeApp()) return { opened: false, ignoringBatteryOptimizations: true }
+  try {
+    return await AppNotifications.requestIgnoreBatteryOptimizations()
+  } catch {
+    return { opened: false, ignoringBatteryOptimizations: false }
+  }
+}
+
+export async function openNativeExactAlarmSettings(): Promise<{
+  opened: boolean
+  canScheduleExactAlarms: boolean
+}> {
+  if (!isNativeApp()) return { opened: false, canScheduleExactAlarms: true }
+  try {
+    return await AppNotifications.openExactAlarmSettings()
+  } catch {
+    return { opened: false, canScheduleExactAlarms: false }
+  }
+}
+
+export function triggerNativeHaptic(style: NativeHapticStyle = 'light'): void {
+  if (!isNativeApp()) return
+  void AppNotifications.triggerHaptic({ style }).catch(() => undefined)
 }

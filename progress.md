@@ -15,13 +15,20 @@
 - [x] Step 7：创建并发布 `lexi-tracker-downloads`、部署主站 `ielts-tracker` 反代、提交推送 GitHub 并完成公网复测
 
 ## 产物与线上端点
-- 最新签名包（`v0.2.4` / `versionCode 7`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.62 MB`，`11139086` bytes，APK Signature Scheme v3）
-- 最新 SHA-256：`e9c432e2aca4c216a706c300147b5a16cb4d5da5ad5ac3081654cac7bb20c42b`
+- 最新签名包（`v0.2.5` / `versionCode 8`）：`d:\lexi项目\ielts-tracker\dist-apk\lexi-tracker-release.apk`（`10.63 MB`，`11146278` bytes，APK Signature Scheme v3）
+- 最新 SHA-256：`e5d1188b77dc510164b6e63e52382d078f2cf01c8b45d1494ec8347a8cfe5a7a`
 - 独立托管源站：`https://lexi-tracker-downloads.pages.dev/tracker/android-latest.json`
 - 公网反代清单：`https://tracker.zhuoheng.me/downloads/android-latest.json`
-- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.4-7.apk`
-- 前端热更清单：`https://tracker.zhuoheng.me/downloads/web-latest.json`（基线 `0.2.4-base`，`0.76 MB` / `791823` bytes，SHA-256 `ae6fe8e9a1eeb99201c4692e1b86a72a2a58b084df81d47495497f414f550f1e`）
-- 历史版本：`v0.2.3 (6)` SHA-256 `8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed`；`v0.2.2 (5)` SHA-256 `35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`；`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+- 最新版本化 APK：`https://tracker.zhuoheng.me/downloads/lexi-tracker-v0.2.5-8.apk`
+- 前端热更清单：`https://tracker.zhuoheng.me/downloads/web-latest.json`（基线 `0.2.5-base`，`0.76 MB` / `792750` bytes，SHA-256 `a64bed9529af025ffbf51a55691f9f66749b9b56ef11bbfc8a2b7dcd698b9ef7`）
+- 历史版本：`v0.2.4 (7)` SHA-256 `e9c432e2aca4c216a706c300147b5a16cb4d5da5ad5ac3081654cac7bb20c42b`；`v0.2.3 (6)` SHA-256 `8ff6fdc58404278fbb878474d558df4d6659feb787976b79121cf14b48fc70ed`；`v0.2.2 (5)` SHA-256 `35dfe8c832b4aa463a3221f26e6f89296ae5051bfc3254b41e96a1965c0761c5`；`v0.2.0 (3)` SHA-256 `f17ec7be955a9422a883acf3278527b88b4bff4e27b40a91aa3a21834728d58f`；`v0.1.1 (2)` SHA-256 `e1244a94778dac838a58d6f14b9df2302ff233fa93b001dafebebe2dfc953b41`；`v0.1.0 (1)` SHA-256 `8756ee48ff5f226045346fb2391ea3a0842cb90a0cede586d571c30fb2f35f8d`
+
+## v0.2.5 Android P0+P1 权限与后台保护升级（已完成）
+- [x] 清单与系统能力：新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`、`SCHEDULE_EXACT_ALARM`、`ACCESS_NETWORK_STATE`、`VIBRATE`、`FOREGROUND_SERVICE_SPECIAL_USE`；`NotificationBootReceiver` 监听 `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` 立即升级重排闹钟
+- [x] 精确闹钟 + 电池优化 + 网络感知 + 震动反馈：`NotificationHelper.java` 优先 `setExactAndAllowWhileIdle` 并优雅降级；`AppNotificationsPlugin.java` 暴露 `requestIgnoreBatteryOptimizations`、`openExactAlarmSettings`、`triggerHaptic` 及状态字段；`WebBundleUpdaterPlugin.java` 断网跳过 OTA 下载并上报网络状态
+- [x] 专注计时器前台保活：新增 `FocusTimerService.java`（`specialUse` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）与 `FocusTimerPlugin.java`，前端新增 `src/lib/nativeFocusTimer.ts` 与全局 `FocusTimerNativeBridge.tsx`（含后台结束高优通知与启停/完成震动反馈）
+- [x] 后台保护自检面板：`NotificationsSettingsCard.tsx` 原生端新增紧凑「后台运行保护 / 准时闹钟提醒」状态项与一键跳转按钮；`nativeNotifications.ts` 补齐 `'timer' -> '/timer'` 路由映射与单测
+- [x] 门禁、部署与公网核验：`npm run verify:release`（371 文件 0 warning / 0 error）+ `verify-sw-contract` 全绿；Tracker Web 部署 `https://14026167.ielts-tracker-6km.pages.dev`；Release APK `v0.2.5 (8)` 与基线 OTA `0.2.5-base` 共存于 `lexi-tracker-downloads` 且 4 个公网 URL 均 `HTTP 200`（字节数与源站 SHA-256 严格一致）
 
 ## v0.2.4 自托管前端静默热更新（OTA）底座（已完成）
 - [x] 原生插件 `WebBundleUpdaterPlugin.java`：在 `MainActivity.onCreate()` 的 `super.onCreate()` 前调用 `prepareBundleBeforeBridgeStart()`；支持 APK 升级清缓存、Option 1 下次冷启动自动激活、10s 看门狗 + 下次启动防白屏自动回滚、HTTPS 域名白名单 + SHA-256 流式校验、Zip-Slip 路径校验与 Windows `\` 分隔符归一化

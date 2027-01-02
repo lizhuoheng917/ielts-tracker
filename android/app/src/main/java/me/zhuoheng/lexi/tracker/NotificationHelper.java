@@ -9,7 +9,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
+import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -29,6 +33,7 @@ public final class NotificationHelper {
     public static final String CHANNEL_APP_UPDATE = "ch_app_update_v2";
     public static final String CHANNEL_ANNOUNCEMENTS = "ch_announcements_v2";
     public static final String CHANNEL_AI_PROGRESS = "ch_ai_progress_v1";
+    public static final String CHANNEL_FOCUS_TIMER = "ch_focus_timer_v1";
 
     public static final String EXTRA_ROUTE = "lexi_tracker_notification_route";
     public static final String EXTRA_NOTIFICATION_ID = "lexi_tracker_notification_id";
@@ -92,6 +97,17 @@ public final class NotificationHelper {
         aiProgress.enableLights(false);
         aiProgress.setShowBadge(false);
         manager.createNotificationChannel(aiProgress);
+
+        NotificationChannel focusTimer = new NotificationChannel(
+            CHANNEL_FOCUS_TIMER,
+            "专注计时进度",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        focusTimer.setDescription("专注计时进行时在通知栏显示实时倒计时或正计时");
+        focusTimer.enableVibration(false);
+        focusTimer.enableLights(false);
+        focusTimer.setShowBadge(false);
+        manager.createNotificationChannel(focusTimer);
     }
 
     private static void createChannel(NotificationManager manager, String id, String name, String description) {
@@ -248,6 +264,69 @@ public final class NotificationHelper {
         return true;
     }
 
+    public static boolean isIgnoringBatteryOptimizations(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static boolean canScheduleExactAlarms(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            return am != null && am.canScheduleExactAlarms();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static final class NetworkStatus {
+        public final boolean connected;
+        public final String type;
+        public final boolean metered;
+
+        public NetworkStatus(boolean connected, String type, boolean metered) {
+            this.connected = connected;
+            this.type = type;
+            this.metered = metered;
+        }
+    }
+
+    public static NetworkStatus getNetworkStatus(Context context) {
+        if (context == null) return new NetworkStatus(true, "other", false);
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return new NetworkStatus(true, "other", false);
+            Network network = cm.getActiveNetwork();
+            if (network == null) return new NetworkStatus(false, "offline", false);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps == null) return new NetworkStatus(false, "offline", false);
+            boolean connected = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return new NetworkStatus(false, "offline", false);
+            }
+            boolean metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            String type = "other";
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                type = "wifi";
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                type = "cellular";
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                type = "ethernet";
+            }
+            return new NetworkStatus(connected || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET), type, metered);
+        } catch (Exception ignored) {
+            return new NetworkStatus(true, "other", false);
+        }
+    }
+
     public static boolean isWithinQuietHours(Context context) {
         JSONObject p = readPreferencesJson(context);
         if (!p.optBoolean("quietHoursEnabled", true)) return false;
@@ -354,7 +433,13 @@ public final class NotificationHelper {
 
             PendingIntent pi = buildAlarmPendingIntent(context, id, channelId, title, body, route);
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExactAlarms(context)) {
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                    } catch (SecurityException ignored) {
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
                 } else {
                     alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);

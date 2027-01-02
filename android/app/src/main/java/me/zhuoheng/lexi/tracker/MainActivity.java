@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppLauncherPlugin.class);
         registerPlugin(AppNotificationsPlugin.class);
         registerPlugin(AiKeepAlivePlugin.class);
+        registerPlugin(FocusTimerPlugin.class);
         registerPlugin(WebBundleUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 

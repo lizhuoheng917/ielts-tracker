@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core'
 import { isNativeApp } from './nativeRuntime'
 
-export const BUILTIN_WEB_OTA_VERSION = '0.2.4-base'
+export const BUILTIN_WEB_OTA_VERSION = '0.2.5-base'
 
 const MANIFEST_ENDPOINTS = [
   'https://tracker.zhuoheng.me/downloads/web-latest.json',
@@ -36,6 +36,9 @@ export type NativeWebOtaPluginState = {
   nativeVersionCode: number
   nativeVersionName: string
   failedBundleIds: string[]
+  networkConnected?: boolean
+  networkType?: string
+  networkMetered?: boolean
 }
 
 export type WebOtaStatus = 'idle' | 'checking' | 'downloading' | 'staged' | 'up-to-date' | 'error'
@@ -217,6 +220,10 @@ export async function checkForWebOtaUpdate(
         activeBundleId: nativeState.activeBundleId,
         pendingBundleId: nativeState.pendingBundleId,
       })
+      if (nativeState.networkConnected === false) {
+        updateState({ status: 'idle' })
+        return
+      }
       const rawManifest = await fetchManifest()
       lastCheckedAt = Date.now()
       const result = evaluateWebOtaManifest(nativeState, rawManifest, builtInBundleVersion)

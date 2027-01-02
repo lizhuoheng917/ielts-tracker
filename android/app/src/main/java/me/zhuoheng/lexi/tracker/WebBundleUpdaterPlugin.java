@@ -155,12 +155,16 @@ public class WebBundleUpdaterPlugin extends Plugin {
         for (String id : failed) {
             failedArray.put(id);
         }
+        NotificationHelper.NetworkStatus network = NotificationHelper.getNetworkStatus(context);
         JSObject ret = new JSObject();
         ret.put("activeBundleId", prefs.getString(KEY_ACTIVE_BUNDLE_ID, ""));
         ret.put("pendingBundleId", prefs.getString(KEY_PENDING_BUNDLE_ID, ""));
         ret.put("nativeVersionCode", readVersionCode(context));
         ret.put("nativeVersionName", readVersionName(context));
         ret.put("failedBundleIds", failedArray);
+        ret.put("networkConnected", network.connected);
+        ret.put("networkType", network.type);
+        ret.put("networkMetered", network.metered);
         call.resolve(ret);
     }
 
@@ -196,6 +200,15 @@ public class WebBundleUpdaterPlugin extends Plugin {
         }
 
         Context context = getContext();
+        NotificationHelper.NetworkStatus network = NotificationHelper.getNetworkStatus(context);
+        if (!network.connected) {
+            JSObject ret = new JSObject();
+            ret.put("staged", false);
+            ret.put("reason", "offline");
+            ret.put("bundleId", bundleId);
+            call.resolve(ret);
+            return;
+        }
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Activity.MODE_PRIVATE);
         if (getFailedBundleIds(prefs).contains(bundleId)) {
             JSObject ret = new JSObject();

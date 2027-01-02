@@ -30,7 +30,9 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
+  openNativeExactAlarmSettings,
   openNativeNotificationSettings,
+  requestNativeBatteryOptimizationExemption,
 } from '@/lib/nativeNotifications'
 import { isNativeApp } from '@/lib/nativeRuntime'
 import { showWebNotification } from '@/lib/webNotifications'
@@ -60,6 +62,7 @@ export function NotificationsSettingsCard() {
     updatePreferences,
     requestPermission,
     requestWebPermission,
+    refreshPermission,
     openInbox,
   } = useNotifications()
 
@@ -204,56 +207,120 @@ export function NotificationsSettingsCard() {
 
           <div className="min-h-0 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
             {native ? (
-              <div
-                className={cn(
-                  'flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between',
-                  permission?.granted
-                    ? 'border-emerald-500/25 bg-emerald-500/[0.04]'
-                    : 'border-amber-500/30 bg-amber-500/[0.05]',
-                )}
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'grid size-9 shrink-0 place-items-center rounded-xl',
-                      permission?.granted
-                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-                    )}
-                  >
-                    {permission?.granted ? <ShieldCheck className="size-4.5" /> : <ShieldAlert className="size-4.5" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {permission?.granted
-                        ? '系统通知权限已开启'
-                        : permission?.channelsBlocked
-                          ? '提醒渠道被系统静音或关闭'
-                          : '尚未开启系统通知权限'}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                      {permission?.granted
-                        ? '应用已在后台每 15 分钟检查新公告与版本更新。'
-                        : '开启后可准时接收每日备考提醒、断签保护与版本更新通知。'}
-                    </p>
+              <div className="space-y-2.5">
+                <div
+                  className={cn(
+                    'flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between',
+                    permission?.granted
+                      ? 'border-emerald-500/25 bg-emerald-500/[0.04]'
+                      : 'border-amber-500/30 bg-amber-500/[0.05]',
+                  )}
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-9 shrink-0 place-items-center rounded-xl',
+                        permission?.granted
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+                      )}
+                    >
+                      {permission?.granted ? <ShieldCheck className="size-4.5" /> : <ShieldAlert className="size-4.5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">
+                        {permission?.granted
+                          ? '系统通知权限已开启'
+                          : permission?.channelsBlocked
+                            ? '提醒渠道被系统静音或关闭'
+                            : '尚未开启系统通知权限'}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                        {permission?.granted
+                          ? '应用已在后台每 15 分钟检查新公告与版本更新。'
+                          : '开启后可准时接收每日备考提醒、断签保护与版本更新通知。'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {!permission?.granted && permission?.canRequest ? (
+                      <Button type="button" size="sm" onClick={() => { void requestPermission() }}>
+                        开启权限
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { void openNativeNotificationSettings() }}
+                    >
+                      <Smartphone className="size-3.5" aria-hidden="true" />
+                      系统设置
+                    </Button>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {!permission?.granted && permission?.canRequest ? (
-                    <Button type="button" size="sm" onClick={() => { void requestPermission() }}>
-                      开启权限
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => { void openNativeNotificationSettings() }}
-                  >
-                    <Smartphone className="size-3.5" aria-hidden="true" />
-                    系统设置
-                  </Button>
+
+                <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/70">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">后台运行保护</p>
+                      <p className="text-xs text-muted-foreground">
+                        {permission?.ignoringBatteryOptimizations
+                          ? '已忽略电池优化，切后台不易中断'
+                          : '建议开启，避免息屏杀后台或延迟提醒'}
+                      </p>
+                    </div>
+                    {permission?.ignoringBatteryOptimizations ? (
+                      <span className="shrink-0 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        已开启
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          void requestNativeBatteryOptimizationExemption().then(() => {
+                            void refreshPermission()
+                          })
+                        }}
+                      >
+                        去开启
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">准时闹钟提醒</p>
+                      <p className="text-xs text-muted-foreground">
+                        {permission?.canScheduleExactAlarms
+                          ? '已开启精确闹钟，提醒将准点到达'
+                          : '当前为标准模式，省电时可能延迟数分钟'}
+                      </p>
+                    </div>
+                    {permission?.canScheduleExactAlarms ? (
+                      <span className="shrink-0 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        已开启
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          void openNativeExactAlarmSettings().then(() => {
+                            void refreshPermission()
+                          })
+                        }}
+                      >
+                        去设置
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (

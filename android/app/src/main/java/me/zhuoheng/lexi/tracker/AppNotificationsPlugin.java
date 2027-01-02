@@ -7,6 +7,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -87,6 +90,9 @@ public class AppNotificationsPlugin extends Plugin {
         }
         boolean granted = systemEnabled && runtimeGranted && !channelsBlocked;
         boolean canRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !runtimeGranted;
+        boolean ignoringBatteryOptimizations = NotificationHelper.isIgnoringBatteryOptimizations(context);
+        boolean canScheduleExactAlarms = NotificationHelper.canScheduleExactAlarms(context);
+        NotificationHelper.NetworkStatus network = NotificationHelper.getNetworkStatus(context);
 
         JSObject ret = new JSObject();
         ret.put("granted", granted);
@@ -95,6 +101,11 @@ public class AppNotificationsPlugin extends Plugin {
         ret.put("channelsBlocked", channelsBlocked);
         ret.put("blockedChannels", blockedChannels);
         ret.put("sdkInt", Build.VERSION.SDK_INT);
+        ret.put("ignoringBatteryOptimizations", ignoringBatteryOptimizations);
+        ret.put("canScheduleExactAlarms", canScheduleExactAlarms);
+        ret.put("networkConnected", network.connected);
+        ret.put("networkType", network.type);
+        ret.put("networkMetered", network.metered);
         return ret;
     }
 
@@ -291,6 +302,120 @@ public class AppNotificationsPlugin extends Plugin {
         }
         ret.put("posted", posted);
         ret.put("reason", result);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestIgnoreBatteryOptimizations(PluginCall call) {
+        Context context = getContext();
+        String pkg = context.getPackageName();
+        boolean opened = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !NotificationHelper.isIgnoringBatteryOptimizations(context)) {
+            Intent[] candidates = new Intent[] {
+                new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)),
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)),
+            };
+            for (Intent intent : candidates) {
+                try {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                    opened = true;
+                    break;
+                } catch (Exception ignored) {
+                    // Fall through to broader system settings page.
+                }
+            }
+        } else {
+            try {
+                Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                opened = true;
+            } catch (Exception ignored) {
+                try {
+                    Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null));
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(fallback);
+                    opened = true;
+                } catch (Exception ignoredAgain) {
+                    opened = false;
+                }
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("opened", opened);
+        ret.put("ignoringBatteryOptimizations", NotificationHelper.isIgnoringBatteryOptimizations(context));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        Context context = getContext();
+        String pkg = context.getPackageName();
+        boolean opened = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + pkg));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                opened = true;
+            } catch (Exception ignored) {
+                opened = false;
+            }
+        }
+        if (!opened) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null));
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(fallback);
+                opened = true;
+            } catch (Exception ignored) {
+                opened = false;
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("opened", opened);
+        ret.put("canScheduleExactAlarms", NotificationHelper.canScheduleExactAlarms(context));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void triggerHaptic(PluginCall call) {
+        String style = call.getString("style", "light");
+        boolean played = false;
+        try {
+            Context context = getContext();
+            Vibrator vibrator = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager manager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (manager != null) {
+                    vibrator = manager.getDefaultVibrator();
+                }
+            } else {
+                vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vibrator != null && vibrator.hasVibrator()) {
+                VibrationEffect effect;
+                if ("medium".equals(style)) {
+                    effect = VibrationEffect.createOneShot(28L, 160);
+                } else if ("success".equals(style)) {
+                    effect = VibrationEffect.createWaveform(new long[] { 0, 24, 55, 36 }, new int[] { 0, 140, 0, 200 }, -1);
+                } else if ("warning".equals(style)) {
+                    effect = VibrationEffect.createOneShot(42L, 180);
+                } else if ("error".equals(style)) {
+                    effect = VibrationEffect.createWaveform(new long[] { 0, 36, 45, 36 }, new int[] { 0, 200, 0, 200 }, -1);
+                } else {
+                    effect = VibrationEffect.createOneShot(16L, 110);
+                }
+                vibrator.vibrate(effect);
+                played = true;
+            }
+        } catch (Exception ignored) {
+            played = false;
+        }
+        JSObject ret = new JSObject();
+        ret.put("played", played);
         call.resolve(ret);
     }
 }

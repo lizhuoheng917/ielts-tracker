@@ -7,6 +7,7 @@ import { NotFoundRoute } from '@/components/navigation/NotFoundRoute'
 import { AiArtifactAccessBridge } from '@/components/ai/AiArtifactAccessBridge'
 import { NativeUpdateDialog } from '@/components/native/NativeUpdateDialog'
 import { NativeWebOtaBanner } from '@/components/native/NativeWebOtaBanner'
+import { FocusTimerNativeBridge } from '@/components/native/FocusTimerNativeBridge'
 import { initNativeWebOtaListener } from '@/lib/nativeWebOta'
 import { NotificationsProvider } from '@/components/notifications/NotificationsProvider'
 import { NotificationsInboxDialog } from '@/components/notifications/NotificationsInboxDialog'
@@ -59,6 +60,7 @@ function TrackerWorkspace() {
     <NotificationsProvider>
       <OnboardingProvider>
         <AiArtifactAccessBridge />
+        <FocusTimerNativeBridge />
         <TrackerShadowSyncBridge />
         <WorkspaceConfigSyncBridge />
         <Routes>

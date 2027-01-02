@@ -60,6 +60,7 @@ describe('nativeNotifications (Tracker)', () => {
 
   it('maps notification action routes to Tracker paths and inbox dialog', () => {
     expect(resolveNotificationActionTarget('inbox')).toEqual({ kind: 'inbox' })
+    expect(resolveNotificationActionTarget('timer')).toEqual({ kind: 'route', path: '/timer' })
     expect(resolveNotificationActionTarget('study')).toEqual({ kind: 'route', path: '/plans' })
     expect(resolveNotificationActionTarget('words')).toEqual({ kind: 'route', path: '/words' })
     expect(resolveNotificationActionTarget('update')).toEqual({ kind: 'route', path: '/settings' })
